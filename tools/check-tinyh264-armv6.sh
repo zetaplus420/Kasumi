@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${CC:?Run after sourcing the devkitPro environment so CC targets ARM.}"
+readonly REVISION="524a702b6d98f8b9271238fdda9a064a1e6861e7"
+readonly WORK="build/tinyh264-armv6-check"
+rm -rf "$WORK"
+mkdir -p "$WORK"
+git -C "$WORK" init -q
+git -C "$WORK" remote add origin https://github.com/udevbe/tinyh264.git
+git -C "$WORK" fetch -q --depth 1 origin "$REVISION"
+git -C "$WORK" checkout -q --detach FETCH_HEAD
+
+mkdir -p "$WORK/objects"
+for source in "$WORK"/native/*.c; do
+    object="$WORK/objects/$(basename "${source%.c}").o"
+    "$CC" -std=c99 -O2 -Wall -Wextra -Wno-error \
+        -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft \
+        -I"$WORK/native" -c "$source" -o "$object"
+done
+
+echo "TinyH264 native C sources compile for ARMv6K."
