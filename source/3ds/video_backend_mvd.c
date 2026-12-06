@@ -36,16 +36,21 @@ void video_backend_wide_size(unsigned *width, unsigned *height) { mvd_video_wide
 void video_backend_view_crop(float *x, float *y, float *w, float *h) { mvd_video_view_crop(x, y, w, h); }
 
 /* Main UI and session diagnostics stay behind the backend boundary. */
-unsigned video_backend_frames_lost(void); { mvd_video_frames_lost(void); }
-unsigned video_backend_pending_units(void); { mvd_video_pending_units(void); }
-unsigned video_backend_drop_backlog(void); { mvd_video_drop_backlog(void); }
-bool video_backend_toggle_zoom(void); { mvd_video_toggle_zoom(void); }
-bool video_backend_set_zoom(unsigned level, unsigned x_percent, unsigned y_percent); { mvd_video_set_zoom(level, x_percent, y_percent); }
-bool video_backend_pan_to_touch(unsigned touch_x, unsigned touch_y); { mvd_video_pan_to_touch(touch_x, touch_y); }
-bool video_backend_pan_to(unsigned x_permille, unsigned y_permille); { mvd_video_pan_to(x_permille, y_permille); }
-bool video_backend_zoomed(void); { mvd_video_zoomed(void); }
-unsigned video_backend_zoom_level(void); { mvd_video_zoom_level(void); }
-void video_backend_zoom_position(unsigned *x, unsigned *y); { mvd_video_zoom_position(*x, *y); }
-void video_backend_decode_totals(unsigned long long *sum_us, unsigned *count, unsigned *max_us, bool reset_max); { mvd_video_decode_totals(*sum_us, *count, *max_us, reset_max); }
-unsigned video_backend_errors(void); { mvd_video_errors(void); }
-bool video_backend_picture_dark(void); { mvd_video_picture_dark(void); }
+unsigned video_backend_frames_lost(void) { return mvd_video_frames_lost(); }
+unsigned video_backend_pending_units(void) { return mvd_video_pending_units(); }
+unsigned video_backend_drop_backlog(void) { return mvd_video_drop_backlog(); }
+bool video_backend_toggle_zoom(void) { return mvd_video_toggle_zoom(); }
+bool video_backend_set_zoom(unsigned level, unsigned x_percent, unsigned y_percent)
+{ return mvd_video_set_zoom(level, x_percent, y_percent); }
+bool video_backend_pan_to_touch(unsigned touch_x, unsigned touch_y)
+{ return mvd_video_pan_to_touch(touch_x, touch_y); }
+bool video_backend_pan_to(unsigned x_permille, unsigned y_permille)
+{ return mvd_video_pan_to(x_permille, y_permille); }
+bool video_backend_zoomed(void) { return mvd_video_zoomed(); }
+unsigned video_backend_zoom_level(void) { return mvd_video_zoom_level(); }
+void video_backend_zoom_position(unsigned *x, unsigned *y) { mvd_video_zoom_position(x, y); }
+void video_backend_decode_totals(unsigned long long *sum_us, unsigned *count,
+                                 unsigned *max_us, bool reset_max)
+{ mvd_video_decode_totals(sum_us, count, max_us, reset_max); }
+unsigned video_backend_errors(void) { return mvd_video_errors(); }
+bool video_backend_picture_dark(void) { return mvd_video_picture_dark(); }
