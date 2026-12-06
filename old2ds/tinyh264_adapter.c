@@ -33,20 +33,23 @@ TinyH264AdapterResult tinyh264_adapter_decode(
     size_t size,
     const uint8_t **yuv420,
     unsigned *coded_width,
-    unsigned *coded_height)
+    unsigned *coded_height,
+    size_t *bytes_consumed)
 {
     if (yuv420) *yuv420 = NULL;
     if (coded_width) *coded_width = 0;
     if (coded_height) *coded_height = 0;
+    if (bytes_consumed) *bytes_consumed = 0;
 
     if (!adapter || !adapter->storage || !annex_b || !size ||
-        size > UINT32_MAX || !yuv420 || !coded_width || !coded_height)
+        size > UINT32_MAX || !yuv420 || !coded_width || !coded_height || !bytes_consumed)
         return TINYH264_ADAPTER_ERROR;
 
     u8 *picture = NULL;
-    u32 width = 0, height = 0;
-    const u32 result = h264bsdDecode(adapter->storage, annex_b, (u32)size,
-                                     &picture, &width, &height);
+    u32 width = 0, height = 0, consumed = 0;
+    const u32 result = h264bsdDecodeWithConsumed(adapter->storage, annex_b, (u32)size,
+                                     &picture, &width, &height, &consumed);
+    *bytes_consumed = consumed;
     if (result == H264BSD_PIC_RDY && picture && width && height) {
         *yuv420 = picture;
         *coded_width = width;
