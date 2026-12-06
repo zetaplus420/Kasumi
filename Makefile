@@ -87,7 +87,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean cia run-info old2ds-check
+.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test
 all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -136,6 +136,16 @@ version:
 
 run-info:
 	@echo "Load $(TARGET).3dsx in Azahar configured as a New Nintendo 3DS."
+
+
+# Host-only test for the classic RGB565 screen conversion; no 3DS hardware or
+# decoder is needed to verify the rotated framebuffer layout and bounds checks.
+HOSTCC ?= cc
+old2ds-framebuffer-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iinclude \
+		tests/video_framebuffer_test.c source/3ds/video_framebuffer.c \
+		-o $(BUILD)/video_framebuffer_test
+	@$(BUILD)/video_framebuffer_test
 
 # Deliberately fail closed: the current application still requires MVD,
 # New-3DS-only presentation services and a new3ds SMDH/RSF. Do not produce
