@@ -57,3 +57,25 @@ This successful artifact is a baseline New 3DS build only. It does not contain a
 ## Current safe status
 
 The existing New 3DS model check and MVD-only release packaging remain in place. No Old 2DS CIA, QR, or compatibility claim is made by this branch.
+
+## Source integration findings (2026-12-06)
+
+A closer call-site inspection shows that replacing the decoder alone is not enough:
+
+- `include/mvd_video.h` exposes a broad MVD-shaped API: initialization, submit/resync, decoder health, frame queues, decode timing, wide-frame GPU surfaces, zoom/crop, and HD-specific controls.
+- `source/webrtc_transport.c` directly owns decoder lifecycle and invokes MVD-specific configuration (`mvd_video_set_hd_mode`, `mvd_video_set_big_work`) as well as submit, health, resync, queue, and timing calls. The transport layer therefore needs a backend-neutral lifecycle/configuration contract before a software decoder can be selected safely.
+- `source/3ds/render.c` has a normal framebuffer presentation path plus a separate wide-video path that consumes MVD's GPU surface and MVD queue/age/size metrics. The Old 2DS backend should initially use the classic framebuffer path; it must not enter the wide GPU-surface path until a software backend can supply the exact surface contract.
+- `source/main.c` uses MVD-only statistics and zoom/pan controls in multiple UI paths, and its developer resolution probe automatically launches a configured game. That probe is not suitable as-is for a user-facing Old 2DS diagnostic package.
+- `include/platform.h` hardcodes `PLAT_CORE_MEDIA = 2`; `source/3ds/platform.c` forwards that value to libctru `threadCreate`. The current platform header also labels the model family as New 3DS. These must become model-profile properties, not global assumptions.
+- The Makefile's CIA recipe unconditionally adds the `new3ds` SMDH flag and uses the New 3DS RSF profile. Merely changing the runtime model check would leave packaging incompatible.
+
+### Safe implementation order
+
+1. Introduce a backend-neutral video interface while keeping the current MVD implementation and New 3DS behavior unchanged.
+2. Separate optional capabilities (wide GPU surface, hardware HD controls, zoom) from mandatory operations (init, submit, close, decoded-frame count, failure/status, resync).
+3. Keep the existing MVD-only render path selected for New 3DS; make Old 2DS explicitly use the classic framebuffer renderer.
+4. Add a dedicated Old 2DS platform/build profile with its own RSF, SMDH flags, product code, title ID, and valid core placement. Do not share the release CIA identity.
+5. Add a manual-start diagnostic path that records stream SPS dimensions and negotiated resolution without auto-launching a game.
+6. Only after the diagnostic proves GFN accepts a small stream, integrate and benchmark a licensed ARMv6 software decoder and Y2R conversion on physical hardware.
+
+No runtime/backend code has been switched by this investigation. This is intentionally a source-contract inventory, not a compatibility patch.
