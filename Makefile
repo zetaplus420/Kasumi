@@ -87,7 +87,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean cia run-info
+.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test old2ds-yuv420-test
 all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -136,6 +136,47 @@ version:
 
 run-info:
 	@echo "Load $(TARGET).3dsx in Azahar configured as a New Nintendo 3DS."
+
+
+# Host-only test for the classic RGB565 screen conversion; no 3DS hardware or
+# decoder is needed to verify the rotated framebuffer layout and bounds checks.
+HOSTCC ?= cc
+old2ds-framebuffer-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iinclude \
+		tests/video_framebuffer_test.c source/3ds/video_framebuffer.c \
+		-o $(BUILD)/video_framebuffer_test
+	@$(BUILD)/video_framebuffer_test
+
+# Host-only test for the software decoder's planar YUV420 -> RGB565 output path.
+old2ds-yuv420-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iinclude \
+		tests/video_yuv420_test.c source/video_yuv420.c \
+		-o $(BUILD)/video_yuv420_test
+	@$(BUILD)/video_yuv420_test
+
+# Host-only guard for TinyH264's decoded-picture-buffer allocation estimate.
+old2ds-tinyh264-memory-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iinclude \
+		tests/tinyh264_memory_test.c source/tinyh264_memory.c \
+		-o $(BUILD)/tinyh264_memory_test
+	@$(BUILD)/tinyh264_memory_test
+
+# Host-only test for stable-address incremental TinyH264 input storage.
+old2ds-tinyh264-input-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iold2ds \
+		tests/tinyh264_input_buffer_test.c old2ds/tinyh264_input_buffer.c \
+		-o $(BUILD)/tinyh264_input_buffer_test
+	@$(BUILD)/tinyh264_input_buffer_test
+
+# Run every host-side Old 2DS prerequisite test, then deliberately fail
+# closed until the software backend is connected and the target/package are
+# independently validated. This target never produces an installable CIA.
+old2ds-check: old2ds-framebuffer-test old2ds-yuv420-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test
+	@echo "Host-side framebuffer, YUV420 and TinyH264 support tests passed."
+	@echo "Old 2DS target is not ready: software H.264 backend is not connected,"
+	@echo "the model gate, memory profile and CIA RSF/SMDH are not implemented."
+	@echo "No CIA was produced. Use the New 3DS target only on supported hardware."
+	@exit 2
 
 else
 

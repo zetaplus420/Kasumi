@@ -4,7 +4,8 @@
 # like tools/build-transport.sh; the Makefile links the result.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bin=/opt/devkitpro/devkitARM/bin
+: "${DEVKITPRO:?Activate devkitPro first (DEVKITPRO is not set)}"
+bin="$DEVKITPRO/devkitARM/bin"
 arch="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft"
 src=vendor/webrtc-aecm
 out=build-aecm

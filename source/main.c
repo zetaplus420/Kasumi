@@ -37,7 +37,7 @@
 #include "launch_stats.h"
 #include "net_memory.h"
 #include "http_client.h"
-#include "mvd_video.h"
+#include "video_backend.h"
 #include "net_worker.h"
 #include "nvst_signal.h"
 #include "file_worker.h"
@@ -210,8 +210,8 @@ static void open_modal(AppModal modal, const char *jp, const char *title, const 
 
 static AppView derive_view(void)
 {
-    if (webrtc_transport_gameplay_ready(&g_transport) && mvd_video_active() &&
-        mvd_video_decoded_frames() > g_app.stream_frame_base)
+    if (webrtc_transport_gameplay_ready(&g_transport) && video_backend_active() &&
+        video_backend_decoded_frames() > g_app.stream_frame_base)
         return VIEW_STREAM;
     if (gfn_session_active(&g_client) || nvst_signal_active(&g_signal) || g_transport.peer)
         return VIEW_SESSION;
@@ -248,7 +248,7 @@ static void refresh_device_status(void)
     last_resent = resent;
     if (g_app.view == VIEW_STREAM && g_perf.active)
         perf_sample(g_transport.rtt_ms, g_app.wifi_bars, g_transport.video_kbps, g_app.fps,
-                    g_app.resent_per_second, mvd_video_frames_lost(), g_transport.keyframe_requests,
+                    g_app.resent_per_second, video_backend_frames_lost(), g_transport.keyframe_requests,
                     audio_output_concealed());
 }
 
@@ -338,7 +338,7 @@ static void prepare_game_session(const GfnGame *game)
     g_app.free_tier_guess = false;
     g_app.reconnect_attempt = 0;
     g_app.controls_open = false;
-    g_app.stream_frame_base = mvd_video_decoded_frames();
+    g_app.stream_frame_base = video_backend_decoded_frames();
     settings_apply_picture(&g_app.settings);
     g_app.auto_weak = false;
     g_app.recover_tried = false;
@@ -460,7 +460,7 @@ static void fps60_latency_guard(u64 now);
 static void retry_session(void)
 {
     close_media();
-    g_app.stream_frame_base = mvd_video_decoded_frames();
+    g_app.stream_frame_base = video_backend_decoded_frames();
     /* The rig may still be ours even when the signalling says otherwise:
      * ask CloudMatch, which RESUMEs a paused session (OpenNOW desktop's
      * recovery). A failed session starts over. */
@@ -505,7 +505,7 @@ static int slider_step(const float *edges, int count, int level)
 static void slider_zoom_tick(bool streaming)
 {
     static int level = -1;
-    if (!streaming || g_app.settings.slider != GFN_SLIDER_ZOOM || !mvd_video_active()) {
+    if (!streaming || g_app.settings.slider != GFN_SLIDER_ZOOM || !video_backend_active()) {
         level = -1;
         return;
     }
@@ -514,8 +514,8 @@ static void slider_zoom_tick(bool streaming)
     if (next == level) return;
     level = next;
     unsigned x = 50, y = 50;
-    mvd_video_zoom_position(&x, &y);
-    mvd_video_set_zoom((unsigned)level, x, y);
+    video_backend_zoom_position(&x, &y);
+    video_backend_set_zoom((unsigned)level, x, y);
 }
 
 /* The 3D slider as the lower screen's brightness: down is the player's own,
@@ -900,7 +900,7 @@ static uint16_t stream_touch_buttons(bool touch_down, PlatTouch touch)
     }
     const int x = touch.x;
     uint16_t buttons = screens_stream_held_buttons(&g_app, x, touch.y);
-    if (!g_app.look_mode && !touch_down && !g_transport.pointer_mode && !mvd_video_zoomed()) {
+    if (!g_app.look_mode && !touch_down && !g_transport.pointer_mode && !video_backend_zoomed()) {
         const bool one_stick = buttons == GFN_PAD_LEFT_THUMB || buttons == GFN_PAD_RIGHT_THUMB;
         const bool was_one_stick = last == GFN_PAD_LEFT_THUMB || last == GFN_PAD_RIGHT_THUMB;
         if (both && one_stick) both = false;
@@ -1181,7 +1181,7 @@ static void magnifier_drag(bool touch_down, int x, int y)
     g_mag_last_y = y;
     if (!dx && !dy) return;
     unsigned vw = 0, vh = 0;
-    mvd_video_wide_size(&vw, &vh);
+    video_backend_wide_size(&vw, &vh);
     if (!vw || !vh) return;
     /* The part shown is 1/zoom of the picture across, and as much down as
      * keeps the panel's shape. */
@@ -1223,7 +1223,7 @@ static void magnifier_release(void)
 static bool picture_mode_possible(void)
 {
 #if PLAT_HAS_WIDE_MODE
-    return g_transport.steam && mvd_video_wide();
+    return g_transport.steam && video_backend_wide();
 #else
     return g_transport.steam;
 #endif
@@ -1244,7 +1244,7 @@ static bool picture_point(int x, int y, float *nx, float *ny)
 #if !PLAT_HAS_WIDE_MODE
     /* One screen: the picture under the finger may be zoomed. */
     float cx, cy, cw, ch;
-    mvd_video_view_crop(&cx, &cy, &cw, &ch);
+    video_backend_view_crop(&cx, &cy, &cw, &ch);
     *nx = cx + *nx * cw;
     *ny = cy + *ny * ch;
 #endif
@@ -2251,10 +2251,10 @@ static void handle_session(u32 down, AppAction action)
 /* Stream menu "zone": save the current zoom, or clear the game's zones. */
 static void menu_zone(void)
 {
-    if (mvd_video_zoomed()) {
+    if (video_backend_zoomed()) {
         unsigned x = 50, y = 50;
-        mvd_video_zoom_position(&x, &y);
-        const unsigned n = zoom_zones_add(mvd_video_zoom_level(), x, y);
+        video_backend_zoom_position(&x, &y);
+        const unsigned n = zoom_zones_add(video_backend_zoom_level(), x, y);
         char text[80];
         if (n) snprintf(text, sizeof(text), i18n_text("Zoom zone %u saved - ZOOM now cycles your zones"), n);
         else snprintf(text, sizeof(text), zoom_zones_count() >= ZOOM_ZONES_MAX
@@ -2388,9 +2388,9 @@ static void handle_stream(u32 down, u32 held, AppAction action, bool touch_down,
         if (zoom_zones_count()) {
             g_app.zone_index = g_app.zone_index + 1 >= (int)zoom_zones_count() ? -1 : g_app.zone_index + 1;
             const ZoomZone *z = g_app.zone_index >= 0 ? zoom_zones_get((unsigned)g_app.zone_index) : NULL;
-            mvd_video_set_zoom(z ? z->level : 0, z ? z->x : 50, z ? z->y : 50);
+            video_backend_set_zoom(z ? z->level : 0, z ? z->x : 50, z ? z->y : 50);
         } else {
-            mvd_video_toggle_zoom();
+            video_backend_toggle_zoom();
         }
         return;
     case ACTION_LOOK_TOGGLE:
@@ -2421,14 +2421,14 @@ static void handle_stream(u32 down, u32 held, AppAction action, bool touch_down,
             if (touch_down && ui_hit(panel, touch.x, touch.y) && g_transport.input_ready)
                 touchpad_begin(touch.x, touch.y);
             else touchpad_move(touch.x, touch.y);
-        } else if (mvd_video_zoomed() && ui_hit(panel, touch.x, touch.y)) {
+        } else if (video_backend_zoomed() && ui_hit(panel, touch.x, touch.y)) {
             const float frame_w = panel.w - 8, frame_h = frame_w * 9 / 16;
             float nx = (touch.x - panel.x - 4) / frame_w, ny = (touch.y - panel.y - 6) / frame_h;
             if (nx < 0) nx = 0;
             if (nx > 1) nx = 1;
             if (ny < 0) ny = 0;
             if (ny > 1) ny = 1;
-            mvd_video_pan_to((unsigned)(nx * 1000), (unsigned)(ny * 1000));
+            video_backend_pan_to((unsigned)(nx * 1000), (unsigned)(ny * 1000));
         }
     }
 }
@@ -3013,13 +3013,13 @@ static void probe_tick(void)
             g_probe.video_since = now;
             g_probe.idr_base = g_transport.video_idr_units;
             g_probe.pli_base = g_transport.keyframe_requests;
-            g_probe.frames_base = mvd_video_decoded_frames();
+            g_probe.frames_base = video_backend_decoded_frames();
             g_probe.au_base = g_transport.video_access_units;
             g_probe.reconnect_base = g_perf.reconnects;
             g_probe.repeated_base = g_perf.repeated;
             g_probe.skipped_base = g_perf.skipped;
             unsigned decode_max;
-            mvd_video_decode_totals(&g_probe.decode_sum_base, &g_probe.decode_count_base, &decode_max, true);
+            video_backend_decode_totals(&g_probe.decode_sum_base, &g_probe.decode_count_base, &decode_max, true);
             break;
         } else if (g_probe.video_since) {
             if (now - g_probe.video_since < 45000) break;
@@ -3029,7 +3029,7 @@ static void probe_tick(void)
                          g_transport.video_access_units, g_transport.video_kbps);
             unsigned long long decode_sum;
             unsigned decode_count, decode_max;
-            mvd_video_decode_totals(&decode_sum, &decode_count, &decode_max, false);
+            video_backend_decode_totals(&decode_sum, &decode_count, &decode_max, false);
             const unsigned decoded = decode_count - g_probe.decode_count_base;
             probe_result("  45 s: %u fps sent, %u frames decoded, decode avg %llu us max %u us, repeated %u, "
                          "skipped %u, reconnects %u, now %ux%u",
@@ -3176,9 +3176,9 @@ static void log_session_end(const char *by)
                    by, g_client.fail_code[0] ? g_client.fail_code : "-",
                    g_client.end_error_code[0] ? g_client.end_error_code : "-",
                    (unsigned long long)(g_app.stream_started_at ? (now - g_app.stream_started_at) / 1000 : 0),
-                   g_perf.reconnects, mvd_video_decoded_frames() - g_app.stream_frame_base,
-                   last && now > last ? (long long)(now - last) : -1LL, mvd_video_picture_dark() ? 1 : 0,
-                   g_transport.video_kbps, g_transport.keyframe_requests, mvd_video_errors(),
+                   g_perf.reconnects, video_backend_decoded_frames() - g_app.stream_frame_base,
+                   last && now > last ? (long long)(now - last) : -1LL, video_backend_picture_dark() ? 1 : 0,
+                   g_transport.video_kbps, g_transport.keyframe_requests, video_backend_errors(),
                    g_client.session_state, g_client.session_status, g_current_game.title,
                    session_end_message());
 }
@@ -3244,7 +3244,7 @@ static void watch_for_bugs(void)
         else if (now - connect_since > 45000) {
             diagnostic_flag("no-first-frame", "connected %llus without a picture (video AU=%u decoded=%u errors=%u)",
                             (unsigned long long)((now - connect_since) / 1000), g_transport.video_access_units,
-                            mvd_video_decoded_frames(), mvd_video_errors());
+                            video_backend_decoded_frames(), video_backend_errors());
             connect_since = now;
         }
     } else {
@@ -3695,7 +3695,7 @@ static void fps60_latency_guard(u64 now)
     static unsigned window_catchups;
     static u64 hinted_for;
     /* Xbox 720p always arrives at 60, whatever the setting says. */
-    const bool xbox_hd = mvd_video_hd();
+    const bool xbox_hd = video_backend_hd();
     if ((stream_profile_fps() < 60 && !xbox_hd) || g_app.view != VIEW_STREAM || !g_app.stream_started_at ||
         g_transport.state != WEBRTC_CONNECTED || now < g_app.stream_started_at + 3000) {
         backed_up_since = 0;
@@ -3706,13 +3706,13 @@ static void fps60_latency_guard(u64 now)
      * Each catch-up is itself a hitch (the drop plus ~60 ms for the
      * keyframe), and one every 2 s in a scene heavier than the decoder
      * read as constant stutter (report GWU2AV): at most one per 6 s. */
-    if (mvd_video_pending_units() >= 6) {
+    if (video_backend_pending_units() >= 6) {
         if (!backed_up_since) backed_up_since = now;
     } else {
         backed_up_since = 0;
     }
     if (!backed_up_since || now - backed_up_since < 600 || now - last_catchup < 6000) return;
-    const unsigned dropped = mvd_video_drop_backlog();
+    const unsigned dropped = video_backend_drop_backlog();
     backed_up_since = 0;
     if (!dropped) return;
     last_catchup = now;
@@ -4283,13 +4283,13 @@ int main(int argc, char **argv)
         /* The touch camera's layout, unless the lower screen is the mouse
          * pad, the zoom map or the keyboard. */
         const unsigned look = streaming && !g_transport.pointer_mode && !g_transport.keyboard_mode &&
-                              !mvd_video_zoomed() ? touch_camera_mode() : 0;
+                              !video_backend_zoomed() ? touch_camera_mode() : 0;
         g_app.look_available = look != 0;
         g_app.look_mode = g_app.settings.touch_camera_shown ? look : 0;
 #if PLAT_HAS_WIDE_MODE
-        g_app.magnifier_view = streaming && g_app.settings.lower_panel != LOWER_PANEL_STATS && mvd_video_wide() &&
+        g_app.magnifier_view = streaming && g_app.settings.lower_panel != LOWER_PANEL_STATS && video_backend_wide() &&
                                !g_app.look_mode && !g_transport.pointer_mode && !g_transport.keyboard_mode &&
-                               !mvd_video_zoomed() && !g_app.picture_view;
+                               !video_backend_zoomed() && !g_app.picture_view;
 #endif
         look_tick(touch_down, g_app.touching, touch);
         g_app.touch_buttons = streaming ? stream_touch_buttons(touch_down, touch) : 0;

@@ -3,7 +3,7 @@
 #include "i18n.h"
 #include "stream_profile.h"
 #include "nvst_signal.h"
-#include "mvd_video.h"
+#include "video_backend.h"
 #include "gfn_input.h"
 #include "diagnostic.h"
 #include "audio_output.h"
@@ -525,7 +525,7 @@ static void on_video(const PeerVideoPacket *packet, void *userdata)
             t->xcloud_hd_since = 0;
         } else {
             if (!t->xcloud_hd_since) t->xcloud_hd_since = now;
-            const bool shown = mvd_video_active() && mvd_video_decoded_frames();
+            const bool shown = video_backend_active() && video_backend_decoded_frames();
             if (now - t->xcloud_hd_since >= 15000 && !shown && !t->no_reconnect) {
                 diagnostic_flag("xcloud-720p", "the game stayed at %ux%u", source_width, source_height);
                 if (decode_width <= 1280 && decode_height <= 720)
@@ -551,7 +551,7 @@ static void on_video(const PeerVideoPacket *packet, void *userdata)
     /* Back to the size the decoder has: whatever was waiting is forgotten. */
     if (t->decoder_width == decode_width && t->decoder_height == decode_height)
         t->pending_width = t->pending_height = 0;
-    if (mvd_video_active() &&
+    if (video_backend_active() &&
         (t->decoder_width != decode_width || t->decoder_height != decode_height)) {
         if (t->steam) {
             /* Steam streams a window at its own size: a launcher's splash
@@ -577,9 +577,9 @@ static void on_video(const PeerVideoPacket *packet, void *userdata)
         diagnostic_log("VIDEO", "decoder reconfigure %ux%u -> %ux%u at IDR (rebuild %u this stream)",
                        t->decoder_width, t->decoder_height,
                        decode_width, decode_height, t->decoder_rebuilds);
-        mvd_video_close();
+        video_backend_close();
     }
-    if (!mvd_video_active()) {
+    if (!video_backend_active()) {
         const uint64_t now = plat_time_ms();
         /* A new decoder starts at a keyframe. Xbox's first frame is a P-frame
          * sent before its SPS: MVD answered D96170CA and took nothing more
@@ -593,17 +593,16 @@ static void on_video(const PeerVideoPacket *packet, void *userdata)
             return;
         /* Build 142: a bigger work buffer (level 4.1) still crashed; the
          * cause was P slices before a decoded IDR (mvd_video.c). */
-        mvd_video_set_hd_mode(decode_720p ? MVD_HD_NAL_HALF : MVD_HD_GUARDED);
-        mvd_video_set_big_work(false);
-        if (!mvd_video_init(decode_width, decode_height)) {
+        video_backend_configure(decode_720p);
+        if (!video_backend_init(decode_width, decode_height)) {
             t->decoder_failed_width = decode_width;
             t->decoder_failed_height = decode_height;
             t->decoder_failed_at = now;
-            snprintf(t->status, sizeof(t->status), i18n_text("Video arrived; %.140s"), mvd_video_status());
+            snprintf(t->status, sizeof(t->status), i18n_text("Video arrived; %.140s"), video_backend_status());
             /* MVD stopped accepting any setup after ~20 rebuilds in one run
              * (report E9BPVX): only restarting Kasumi brought it back. */
             if (++t->decoder_init_failures == 3) {
-                diagnostic_flag("mvd-broken", "decoder setup failed 3 times in a row (%s)", mvd_video_status());
+                diagnostic_flag("video-decoder-broken", "decoder setup failed 3 times in a row (%s)", video_backend_status());
                 snprintf(t->status, sizeof(t->status),
                          i18n_text("The 3DS video decoder stopped responding. Close Kasumi and open it again."));
                 /* Reconnecting can't help: say so on the error screen. */
@@ -622,15 +621,15 @@ static void on_video(const PeerVideoPacket *packet, void *userdata)
     t->decoder_width = decode_width;
     t->decoder_height = decode_height;
     /* Steam's pictures are rarely whole macroblocks (800x450). */
-    if (t->steam) mvd_video_set_visible(source_width, source_height);
-    if (!mvd_video_submit(packet->data, packet->size))
-        snprintf(t->status, sizeof(t->status), i18n_text("Video arrived; %.140s"), mvd_video_status());
+    if (t->steam) video_backend_set_visible(source_width, source_height);
+    if (!video_backend_submit(packet->data, packet->size))
+        snprintf(t->status, sizeof(t->status), i18n_text("Video arrived; %.140s"), video_backend_status());
     /* Say how a 720p start failed rather than stay black. */
     if (decode_720p && !t->no_reconnect) {
-        const bool refused = mvd_video_failed();
-        if (refused || (!mvd_video_decoded_frames() && plat_time_ms() - t->decoder_started_at > 10000)) {
+        const bool refused = video_backend_failed();
+        if (refused || (!video_backend_decoded_frames() && plat_time_ms() - t->decoder_started_at > 10000)) {
             diagnostic_flag("xcloud-720p", "%s (%s)", refused ? "decoder refused 720p" :
-                            "no 720p frame in 10 s", mvd_video_status());
+                            "no 720p frame in 10 s", video_backend_status());
             snprintf(t->status, sizeof(t->status), "%s",
                      refused ? i18n_text("The 3DS couldn't decode this game's 720p picture.") :
                                i18n_text("No picture from this game after 10 s."));
@@ -1050,7 +1049,7 @@ static void steam_tick(WebRtcTransport *t)
     t->steam_capture_unavailable = stats.capture_unavailable;
     t->rtt_ms = stats.rtt_ms;
     t->keyframe_requests = stats.keyframe_requests;
-    const unsigned decoded = mvd_video_decoded_frames();
+    const unsigned decoded = video_backend_decoded_frames();
     if (decoded != t->observed_decoded_frames) {
         t->observed_decoded_frames = decoded;
         t->last_decoded_frame_at = now;
@@ -1066,7 +1065,7 @@ static void steam_tick(WebRtcTransport *t)
             t->steam_decoder_keyframe_pending = false;
     }
     /* The decoder fell behind or lost its place: start again at a keyframe. */
-    if (mvd_video_take_resync_request()) request_video_keyframe(t, "decoder_queue_full");
+    if (video_backend_take_resync_request()) request_video_keyframe(t, "decoder_queue_full");
     if (!stats.capture_unavailable && t->video_saw_idr && t->last_decoded_frame_at && now - t->last_decoded_frame_at >= 3000 &&
         now - t->last_keyframe_request_at >= 3000)
         request_video_keyframe(t, "decoder_stalled");
@@ -1344,12 +1343,12 @@ static void transport_tick(WebRtcTransport *t, NvstSignal *signal)
         t->last_media_poll_at = now;
     }
     t->media_readable = false;
-    const unsigned decoded = mvd_video_decoded_frames();
+    const unsigned decoded = video_backend_decoded_frames();
     if (decoded != t->observed_decoded_frames) {
         t->observed_decoded_frames = decoded;
         t->last_decoded_frame_at = now;
     }
-    if (t->state == WEBRTC_CONNECTED && mvd_video_take_resync_request() &&
+    if (t->state == WEBRTC_CONNECTED && video_backend_take_resync_request() &&
         now - t->last_keyframe_request_at >= 500)
         request_video_keyframe(t, "decoder_queue_full");
     /* A frame the RTP assembler had to abandon would smear every following
@@ -1357,8 +1356,8 @@ static void transport_tick(WebRtcTransport *t, NvstSignal *signal)
     const unsigned au_dropped = peer_connection_get_video_au_dropped(t->peer);
     if (au_dropped != t->video_au_dropped_seen) {
         t->video_au_dropped_seen = au_dropped;
-        if (t->state == WEBRTC_CONNECTED && mvd_video_active()) {
-            mvd_video_resync();
+        if (t->state == WEBRTC_CONNECTED && video_backend_active()) {
+            video_backend_resync();
             /* Each request makes NVIDIA send a large IDR, and on marginal
              * Wi-Fi that burst loses packets itself. Build 63 at 1.5 Mbps
              * asked every ~330 ms, got an IDR storm and never started. Back
@@ -1714,7 +1713,7 @@ void webrtc_transport_close(WebRtcTransport *t)
     t->peer = NULL;
     plat_runlock(&g_peer_lock);
     audio_output_close();
-    mvd_video_close();
+    video_backend_close();
     memset(t, 0, sizeof(*t));
 }
 

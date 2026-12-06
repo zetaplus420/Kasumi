@@ -1,0 +1,84 @@
+name: Build Nintendo 3DS homebrew
+
+on:
+  push:
+    branches:
+      - experimental/old-2ds-compatibility
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      # Pin the official devkitPro image. It already contains CMake, devkitARM,
+      # 3ds-dev, and 3ds-portlibs; do not mutate its package database in CI.
+      image: devkitpro/devkitarm:20260610
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Test classic framebuffer conversion
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-framebuffer-test
+
+      - name: Test software YUV420 to RGB565 conversion
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-yuv420-test
+
+      - name: Test TinyH264 DPB memory estimate
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-tinyh264-memory-test
+
+      - name: Test TinyH264 stable input buffer
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-tinyh264-input-test
+
+      - name: Run TinyH264 host lifecycle smoke test
+        shell: bash
+        run: |
+          bash tools/check-tinyh264-host.sh
+
+      - name: Probe TinyH264 ARMv6K portability
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          bash tools/check-tinyh264-armv6.sh
+
+      - name: Build transport and audio dependencies
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          bash tools/build-transport.sh
+          bash tools/build-aecm.sh
+
+      - name: Build Kasumi
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make clean
+          make -j2
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: kasumi-new3ds-ci-build
+          path: |
+            Kasumi.3dsx
+            Kasumi.elf
+            Kasumi.smdh
+          if-no-files-found: error
+          retention-days: 7
