@@ -87,7 +87,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test old2ds-tinyh264-memory-test old2ds-yuv420-test
+.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test old2ds-yuv420-test
 all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -160,6 +160,13 @@ old2ds-tinyh264-memory-test: | $(BUILD)
 		tests/tinyh264_memory_test.c source/tinyh264_memory.c \
 		-o $(BUILD)/tinyh264_memory_test
 	@$(BUILD)/tinyh264_memory_test
+
+# Host-only test for stable-address incremental TinyH264 input storage.
+old2ds-tinyh264-input-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iold2ds \
+		tests/tinyh264_input_buffer_test.c old2ds/tinyh264_input_buffer.c \
+		-o $(BUILD)/tinyh264_input_buffer_test
+	@$(BUILD)/tinyh264_input_buffer_test
 
 # Deliberately fail closed: the current application still requires MVD,
 # New-3DS-only presentation services and a new3ds SMDH/RSF. Do not produce
