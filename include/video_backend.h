@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* Backend-neutral video operations used by transport and presentation.
  * Optional wide-surface operations are capability-gated by video_backend_wide().
@@ -35,6 +36,13 @@ void video_backend_wide_size(unsigned *width, unsigned *height);
 void video_backend_view_crop(float *x, float *y, float *w, float *h);
 /* Classic top-screen path: backend writes one decoded frame into the supplied framebuffer.
  * The MVD adapter is a no-op because MVD already copies into that framebuffer. */
+/* Convert a linear RGB565 frame to the 3DS top-screen framebuffer layout.
+ * gfxGetFramebuffer reports the physical 240x400 rotated buffer; source_stride
+ * is measured in uint16_t pixels. Returns false for invalid dimensions/strides. */
+bool video_backend_copy_rgb565_to_top(void *framebuffer, unsigned framebuffer_width,
+                                      unsigned framebuffer_height, const uint16_t *pixels,
+                                      unsigned source_width, unsigned source_height,
+                                      unsigned source_stride);
 void video_backend_present_classic(void *framebuffer, unsigned width, unsigned height);
 
 /* Session, zoom and decoder diagnostics (also used by the main UI). */
