@@ -233,3 +233,12 @@ Added `old2ds/tinyh264_adapter.c` as a deliberately separate adapter around Tiny
 ### Important stream-boundary limitation
 
 The adapter is intentionally marked experimental. Upstream `h264bsdDecode()` does not expose a consumed-byte count, and its internal decode loop can return a completed picture only after observing the next access-unit boundary. Therefore the current adapter must not be treated as a one-call-per-frame API or connected directly to the WebRTC callback yet. A stream-level harness must establish how to retain/replay boundary data, handle access units split across transport callbacks, and recover after dropped/corrupt input before production integration. The ARMv6K CI step is a compile/link portability check only; it does not execute the ARM binary or decode H.264.
+
+
+## TinyH264 host lifecycle execution and callback-boundary audit (2026-12-06)
+
+The latest CI run for commit `9102de1ae7e5d3cf5aa79fd1b4bd6769a830253c` passed the new **host-executed** TinyH264 lifecycle smoke test. Unlike the ARMv6K cross-compile/link probe, this test runs a host executable and exercises decoder allocation, initialization, invalid-input handling, output clearing, and shutdown. It still does not decode a real H.264 picture or establish Old 2DS performance.
+
+A further call-path audit confirms that Kasumi's WebRTC `on_video()` receives one assembled `PeerVideoPacket` at a time and forwards that packet to the selected backend. TinyH264's lower-level parser, however, may need the first NAL of the next access unit to recognize that the previous picture is complete. Its public `h264bsdDecode()` wrapper discards the internal consumed-byte count. The internal parser also has a same-buffer replay mechanism for certain boundary cases, which depends on retaining the exact buffer pointer and its contents.
+
+Consequently, a safe integration cannot simply call `tinyh264_adapter_decode()` once for each WebRTC callback. It needs a dedicated stream adapter that owns persistent input storage, handles the one-access-unit look-ahead/replay behavior, and explicitly tests boundary NAL retention. It must also define what happens when a callback is lost, malformed, or too large. No such stream adapter exists yet, and no real H.264 access unit has been decoded by the current CI tests.
