@@ -1,7 +1,7 @@
 #include "render.h"
 #include "platform.h"
 #include "diagnostic.h"
-#include "mvd_video.h"
+#include "video_backend.h"
 #include "perf_stats.h"
 #include "screenshot.h"
 #include "shortcut.h"
@@ -30,7 +30,7 @@ static unsigned g_shown_frames;
 static void present_video(void)
 {
     static unsigned last_frame;
-    const unsigned frame = mvd_video_decoded_frames();
+    const unsigned frame = video_backend_decoded_frames();
     if (frame == last_frame) return;
     last_frame = frame;
     ++g_shown_frames;
@@ -87,17 +87,17 @@ static void render_wide_video(const App *app, bool draw_bottom)
         /* The decoder can be rebuilt from core 2 (a new stream size):
          * frames are only looked at under the transport lock. */
         webrtc_transport_lock();
-        unsigned ready = mvd_video_ready_frames();
+        unsigned ready = video_backend_ready_frames();
         /* The rate NVIDIA really sends, not the one asked for: a 60 fps test
          * that got 30 showed every frame twice as "repeated" and grew the
          * reserve (test report ZUFZFS). Decoded frames over ~2 s. */
         static unsigned rate_frames;
         static u64 rate_since;
-        const unsigned decoded_now = mvd_video_decoded_frames();
+        const unsigned decoded_now = video_backend_decoded_frames();
         if (!rate_since || decoded_now < rate_frames) {
             /* Until measured, trust the rate asked for (the first 2 s of a
              * 60 fps stream paced as 30 skipped 62 frames). */
-            sixty = stream_profile_fps() >= 60 && !mvd_video_hd();
+            sixty = stream_profile_fps() >= 60 && !video_backend_hd();
             rate_since = now_ms;
             rate_frames = decoded_now;
         } else if (now_ms - rate_since >= 2000) {
@@ -109,7 +109,7 @@ static void render_wide_video(const App *app, bool draw_bottom)
              * shown at 30, but showing all 60 slowed MVD to ~18 ms a frame:
              * it fell behind and dropped to a keyframe every 6 s (build 147,
              * report 7XXNYS). */
-            sixty = stream_profile_fps() >= 60 && fps >= 45 && !mvd_video_hd();
+            sixty = stream_profile_fps() >= 60 && fps >= 45 && !video_backend_hd();
             if (sixty != was) diagnostic_log("VIDEO", "pacing %s (%u fps arriving)", sixty ? "60" : "30", fps);
             rate_since = now_ms;
             rate_frames = decoded_now;
@@ -120,7 +120,7 @@ static void render_wide_video(const App *app, bool draw_bottom)
          * 60 but mvd_video keeps every second frame, so it is paced like
          * any 30 fps stream. */
         while (ready > reserve + (sixty ? 1u : 3u)) {
-            mvd_video_skip_oldest_frame();
+            video_backend_skip_oldest_frame();
             --ready;
             ++skipped;
             ++g_perf.skipped;
@@ -143,7 +143,7 @@ static void render_wide_video(const App *app, bool draw_bottom)
          * that has sat for a whole second is dropped (build 62 dropped the
          * reserve itself every ~4 s and was choppy). */
         if (present) {
-            const unsigned age = mvd_video_ready_frame_age_us(0);
+            const unsigned age = video_backend_ready_frame_age_us(0);
             wait_sum_us += age;
             if (age > wait_max_us) wait_max_us = age;
             depth_sum += ready;
@@ -157,20 +157,20 @@ static void render_wide_video(const App *app, bool draw_bottom)
          * 33. Kept clear of repeats, which a wait near 0 would bring. */
         /* Only while 60 is halved: a 30 fps game (issue #12) is paced like
          * GeForce NOW's 30, surplus drain included. */
-        const bool xbox_hd = !sixty && mvd_video_hd_halving();
+        const bool xbox_hd = !sixty && video_backend_hd_halving();
         if (present && xbox_hd) {
-            const float age_ms = (float)mvd_video_ready_frame_age_us(0) / 1000.0f;
+            const float age_ms = (float)video_backend_ready_frame_age_us(0) / 1000.0f;
             hd_wait_ms = hd_wait_ms > 0.0f ? hd_wait_ms * 0.9f + age_ms * 0.1f : age_ms;
             if ((hd_wait_ms > 28.0f || ready >= 2) && now_ms - last_hd_shift >= 500 &&
                 now_ms - last_repeat_at >= 2000) {
-                mvd_video_hd_skip_one();
+                video_backend_hd_skip_one();
                 hd_wait_ms -= 16.7f;
                 last_hd_shift = now_ms;
                 ++hd_shifts;
             }
         }
         if (present && !xbox_hd) {
-            const float bytes = (float)mvd_video_ready_frame_bytes(0);
+            const float bytes = (float)video_backend_ready_frame_bytes(0);
             avg_bytes = avg_bytes > 0.0f ? avg_bytes * 0.95f + bytes * 0.05f : bytes;
             backlog_streak = ready >= reserve + 2 ? backlog_streak + 1 : 0;
             if (backlog_streak >= 30 || drop_wait) {
@@ -178,7 +178,7 @@ static void render_wide_video(const App *app, bool draw_bottom)
                 unsigned best = 0;
                 size_t best_bytes = (size_t)-1;
                 for (unsigned i = 1; i < ready; ++i) {
-                    const size_t b = mvd_video_ready_frame_bytes(i);
+                    const size_t b = video_backend_ready_frame_bytes(i);
                     if (b && b < best_bytes) { best_bytes = b; best = i; }
                 }
                 ++drop_wait;
@@ -191,7 +191,7 @@ static void render_wide_video(const App *app, bool draw_bottom)
                 if (ready < reserve + 2) {
                     drop_wait = 0; /* the surplus went away on its own */
                 } else if (best && (quiet || drop_wait >= 150)) {
-                    mvd_video_skip_ready_frame(best);
+                    video_backend_skip_ready_frame(best);
                     if (quiet) ++quiet_drops;
                     ++drained;
                     ++g_perf.drained;
@@ -226,22 +226,22 @@ static void render_wide_video(const App *app, bool draw_bottom)
     bottom_pending = false;
     /* The frame is guarded by mvd_video's own present lock, not the
      * transport's: the media thread keeps reading packets meanwhile. */
-    const void *frame = present ? mvd_video_take_gpu_frame() : NULL;
+    const void *frame = present ? video_backend_take_gpu_frame() : NULL;
     if (frame && g_screenshot_requested) {
         g_screenshot_requested = false;
         g_notice = screenshot_capture(frame) ? "Saving screenshot..." : "Screenshot failed";
     }
     if (frame) {
         ui_video_upload(frame);
-        mvd_video_release_gpu_frame();
+        video_backend_release_gpu_frame();
     }
     if (frame) {
         ui_begin_top_video();
         unsigned video_w, video_h;
-        mvd_video_wide_size(&video_w, &video_h);
+        video_backend_wide_size(&video_w, &video_h);
         ui_set_video_size(video_w, video_h);
         float crop_x, crop_y, crop_w, crop_h;
-        mvd_video_view_crop(&crop_x, &crop_y, &crop_w, &crop_h);
+        video_backend_view_crop(&crop_x, &crop_y, &crop_w, &crop_h);
         ui_set_video_crop(crop_x, crop_y, crop_w, crop_h);
         ui_draw_video();
     }
@@ -280,7 +280,7 @@ static void render_wide_video(const App *app, bool draw_bottom)
 void render(const App *app, bool draw_bottom)
 {
     const bool video = app->view == VIEW_STREAM;
-    if (video && mvd_video_wide()) {
+    if (video && video_backend_wide()) {
         render_wide_video(app, draw_bottom);
         return;
     }
