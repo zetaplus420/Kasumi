@@ -25,7 +25,7 @@ done
 # miss missing symbols or an unusable public decoder API.
 "$CC" -std=c99 -O2 -Wall -Wextra -Wno-error \
     -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft \
-    -I"$WORK/native" -Iold2ds old2ds/tinyh264_adapter.c \
+    -I"$WORK/native" -Iold2ds old2ds/tinyh264_adapter.c old2ds/tinyh264_input_buffer.c \
     tests/tinyh264_armv6_smoke.c "$WORK"/objects/*.o \
     -Wl,--no-undefined -o "$WORK/tinyh264-smoke.elf"
 
