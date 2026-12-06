@@ -1,0 +1,52 @@
+name: Build Nintendo 3DS homebrew
+
+on:
+  push:
+    branches:
+      - experimental/old-2ds-compatibility
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm:latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build tools and 3DS libraries
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake make python3
+          dkp-pacman -Sy --noconfirm
+          dkp-pacman -S --noconfirm 3ds-dev 3ds-portlibs
+
+      - name: Build transport and audio dependencies
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          bash tools/build-transport.sh
+          bash tools/build-aecm.sh
+
+      - name: Build Kasumi
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make clean
+          make -j2
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: kasumi-new3ds-diagnostic-build
+          path: |
+            Kasumi.3dsx
+            Kasumi.elf
+            Kasumi.smdh
+          if-no-files-found: error
+          retention-days: 7
