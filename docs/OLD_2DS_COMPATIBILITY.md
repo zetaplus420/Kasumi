@@ -13,6 +13,12 @@ The target is the original Nintendo 2DS / Old 3DS hardware family, not New 2DS X
 3. **The installable CIA is marked New-3DS-only.** The `Makefile` passes the `new3ds` flag to `bannertool makesmdh`.
 4. **The stream is not a lightweight video workload.** The technical notes describe a 960x540, 30 FPS stream. The MVD implementation also allocates linear-memory input, output, work and frame-queue buffers. Removing the model check alone would therefore not make streaming work.
 
+## Additional repository audit
+
+- The checked-in `vendor/` tree contains networking, TLS, audio, JSON and image-decoding libraries, but no evident H.264 decoder suitable for ARMv6K software decoding. This is not proof that no external decoder could be ported; it means there is no ready-made decoder in the current vendored dependencies.
+- The current `Makefile` marks the generated SMDH as `new3ds`-only (`bannertool makesmdh ... -f "visible,nosavebackups,new3ds"`). Removing that packaging flag would change installation metadata, not supply video decoding or make the application safe to run on Old 2DS.
+- The branch currently has no GitHub Actions workflow, so there is no existing automated build pipeline to produce and validate a CIA from this branch.
+
 ## What must not be done
 
 - Do not simply remove `APT_CheckNew3DS`: that would let an unsupported model enter code that expects MVD and may fail or crash.
