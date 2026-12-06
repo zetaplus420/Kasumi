@@ -12,8 +12,8 @@ h = header.read_text()
 
 if "h264bsdDecodeWithConsumed" not in c:
     pattern = re.compile(
-        r"u32 h264bsdDecode\\(storage_t \\*pStorage, u8 \\*byteStrm, u32 len, "
-        r"u8 \\*\\*picture, u32 \\*width, u32 \\*height\\) \\{.*?^\\}",
+        r"u32 h264bsdDecode\(storage_t \*pStorage, u8 \*byteStrm, u32 len, "
+        r"u8 \*\*picture, u32 \*width, u32 \*height\) \{.*?^\}",
         re.S | re.M,
     )
     replacement = """u32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len,
@@ -66,5 +66,5 @@ if "h264bsdDecodeWithConsumed" not in h:
     needle = "u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height);"
     if needle not in h:
         raise SystemExit("Could not locate TinyH264 decoder declaration")
-    h = h.replace(needle, needle + "\\nu32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height, u32 *consumedBytes);", 1)
+    h = h.replace(needle, needle + chr(10) + "u32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height, u32 *consumedBytes);", 1)
     header.write_text(h)
