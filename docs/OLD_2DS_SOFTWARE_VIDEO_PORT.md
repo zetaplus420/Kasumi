@@ -249,3 +249,10 @@ Consequently, a safe integration cannot simply call `tinyh264_adapter_decode()` 
 A pinned-source patcher, `tools/patch-tinyh264-consumed.py`, now applies the same small API extension in both host and ARMv6K CI checks. The added `h264bsdDecodeWithConsumed()` preserves the upstream decode loop but also reports the number of input bytes consumed before returning. When the decoder reports a completed picture at an access-unit boundary, the boundary NAL remains in the unconsumed suffix; callers must retain and submit that suffix on the next call. The legacy upstream API remains available and delegates to the extended function.
 
 The isolated Kasumi adapter now returns this consumed-byte count and clears it on invalid input. CI will verify that the pinned source can be patched, compiled, linked, and that the host lifecycle smoke test still passes. This is a prerequisite for a proper stream queue, not yet a streaming decoder implementation or a real H.264 decode test.
+
+
+## Consumed-byte API CI result (2026-12-06)
+
+GitHub Actions run [47656716812](https://github.com/zetaplus420/Kasumi/actions/runs/47656716812) passed after applying the pinned TinyH264 patch in both the host and ARMv6K checks. The host lifecycle smoke test passed, the extended decoder API compiled and linked for ARMv6K, the transport/audio dependencies built, the existing Kasumi New 3DS target built, and the New 3DS CI artifact uploaded.
+
+This confirms the patch is reproducible and both toolchains accept the extended API. It still does not decode a real H.264 stream, test persistent boundary buffering, or validate Old 2DS runtime performance.
