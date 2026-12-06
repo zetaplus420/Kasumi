@@ -1,26 +1,59 @@
 #include "tinyh264_adapter.h"
 
 #include "h264bsd_decoder.h"
+#include "tinyh264_input_buffer.h"
 
 #include <stdlib.h>
 
+#define TINYH264_INPUT_CAPACITY (512u * 1024u)
+
 struct TinyH264Adapter {
     storage_t *storage;
+    uint8_t *input_storage;
+    TinyH264InputBuffer input;
 };
+
+static storage_t *decoder_create(void)
+{
+    storage_t *storage = h264bsdAlloc();
+    if (!storage) return NULL;
+    if (h264bsdInit(storage, 1) != 0) {
+        h264bsdFree(storage);
+        return NULL;
+    }
+    return storage;
+}
+
+static void decoder_destroy(storage_t *storage)
+{
+    if (!storage) return;
+    h264bsdShutdown(storage);
+    h264bsdFree(storage);
+}
+
+static bool decoder_reset(TinyH264Adapter *adapter)
+{
+    decoder_destroy(adapter->storage);
+    adapter->storage = NULL;
+    tinyh264_input_clear(&adapter->input);
+    adapter->storage = decoder_create();
+    return adapter->storage != NULL;
+}
 
 TinyH264Adapter *tinyh264_adapter_create(void)
 {
     TinyH264Adapter *adapter = calloc(1, sizeof(*adapter));
     if (!adapter) return NULL;
-
-    adapter->storage = h264bsdAlloc();
-    if (!adapter->storage) {
+    adapter->input_storage = malloc(TINYH264_INPUT_CAPACITY);
+    if (!adapter->input_storage ||
+        !tinyh264_input_init(&adapter->input, adapter->input_storage, TINYH264_INPUT_CAPACITY)) {
+        free(adapter->input_storage);
         free(adapter);
         return NULL;
     }
-
-    if (h264bsdInit(adapter->storage, 1) != 0) {
-        h264bsdFree(adapter->storage);
+    adapter->storage = decoder_create();
+    if (!adapter->storage) {
+        free(adapter->input_storage);
         free(adapter);
         return NULL;
     }
@@ -61,12 +94,48 @@ TinyH264AdapterResult tinyh264_adapter_decode(
     return TINYH264_ADAPTER_ERROR;
 }
 
+TinyH264AdapterResult tinyh264_adapter_submit(
+    TinyH264Adapter *adapter, const uint8_t *annex_b, size_t size,
+    const uint8_t **yuv420, unsigned *coded_width, unsigned *coded_height)
+{
+    if (yuv420) *yuv420 = NULL;
+    if (coded_width) *coded_width = 0;
+    if (coded_height) *coded_height = 0;
+    if (!adapter || !adapter->storage || !annex_b || !size ||
+        !yuv420 || !coded_width || !coded_height)
+        return TINYH264_ADAPTER_ERROR;
+
+    if (!tinyh264_input_append(&adapter->input, annex_b, size)) {
+        (void)decoder_reset(adapter);
+        return TINYH264_ADAPTER_ERROR;
+    }
+
+    const size_t pending = tinyh264_input_size(&adapter->input);
+    size_t consumed = 0;
+    TinyH264AdapterResult result = tinyh264_adapter_decode(
+        adapter, tinyh264_input_data(&adapter->input), pending,
+        yuv420, coded_width, coded_height, &consumed);
+
+    if (consumed > pending || !tinyh264_input_consume(&adapter->input, consumed)) {
+        *yuv420 = NULL;
+        *coded_width = 0;
+        *coded_height = 0;
+        (void)decoder_reset(adapter);
+        return TINYH264_ADAPTER_ERROR;
+    }
+    if (result == TINYH264_ADAPTER_ERROR) {
+        *yuv420 = NULL;
+        *coded_width = 0;
+        *coded_height = 0;
+        (void)decoder_reset(adapter);
+    }
+    return result;
+}
+
 void tinyh264_adapter_destroy(TinyH264Adapter *adapter)
 {
     if (!adapter) return;
-    if (adapter->storage) {
-        h264bsdShutdown(adapter->storage);
-        h264bsdFree(adapter->storage);
-    }
+    decoder_destroy(adapter->storage);
+    free(adapter->input_storage);
     free(adapter);
 }
