@@ -38,6 +38,12 @@ int main(void)
                                   pixels, 2, 2, 2));
     for (unsigned i = 0; i < 4; ++i) assert(pixels[i] == 0x001f);
 
+    /* TinyH264 returns one contiguous Y, Cb, Cr allocation. */
+    const uint8_t contiguous_white[6] = {235, 235, 235, 235, 128, 128};
+    assert(video_yuv420_contiguous_to_rgb565(contiguous_white, pixels, 2, 2, 2));
+    for (unsigned i = 0; i < 4; ++i) assert(pixels[i] == 0xffff);
+    assert(!video_yuv420_contiguous_to_rgb565(NULL, pixels, 2, 2, 2));
+
     /* Odd dimensions and padded row strides must be handled. */
     const uint8_t y_padded[6] = {16, 235, 16, 99, 99, 99};
     const uint8_t cb_padded[2] = {128, 128};
