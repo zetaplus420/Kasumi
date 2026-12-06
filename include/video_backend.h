@@ -33,6 +33,9 @@ const void *video_backend_take_gpu_frame(void);
 void video_backend_release_gpu_frame(void);
 void video_backend_wide_size(unsigned *width, unsigned *height);
 void video_backend_view_crop(float *x, float *y, float *w, float *h);
+/* Classic top-screen path: backend writes one decoded frame into the supplied framebuffer.
+ * The MVD adapter is a no-op because MVD already copies into that framebuffer. */
+void video_backend_present_classic(void *framebuffer, unsigned width, unsigned height);
 
 /* Session, zoom and decoder diagnostics (also used by the main UI). */
 unsigned video_backend_frames_lost(void);
