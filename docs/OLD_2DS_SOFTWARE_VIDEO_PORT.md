@@ -155,7 +155,7 @@ GitHub Actions run `47592583587` completed successfully for the transport/backen
 The classic framebuffer contract is now explicit and a reusable conversion helper is committed:
 
 - `video_backend_copy_rgb565_to_top()` accepts a linear RGB565 source, source dimensions and pixel stride.
-- It validates the 3DS top-screen physical framebuffer dimensions (240×400), scales the source to the logical 400×240 display with nearest-neighbour sampling, and writes the rotated framebuffer layout used by libctru (logical pixel offset [0mx×240 + (239−y)).
+- It validates the 3DS top-screen physical framebuffer dimensions (240×400), scales the source to the logical 400×240 display with nearest-neighbour sampling, and writes the rotated framebuffer layout used by libctru (logical pixel offset x×240 + (239−y)).
 - The source buffer remains owned by the backend; the helper only reads it. The caller still flushes the destination framebuffer cache after presentation.
 - The Makefile automatically includes `source/3ds/*.c`, so the helper is part of the existing New 3DS CI build. The MVD adapter does not call it; its existing hardware decode path remains unchanged.
 
