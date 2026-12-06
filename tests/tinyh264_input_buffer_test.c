@@ -27,6 +27,15 @@ int main(void)
     assert(tinyh264_input_free(&b) == sizeof(storage));
     assert(tinyh264_input_append(&b, extra, sizeof(extra)));
     assert(tinyh264_input_data(&b) == storage);
+    /* An append whose source overlaps the destination must behave like
+     * memmove, preserving the original source bytes. */
+    tinyh264_input_clear(&b);
+    for (unsigned i = 0; i < sizeof(storage); ++i) storage[i] = (uint8_t)(i + 1);
+    assert(tinyh264_input_append(&b, storage, 6));
+    assert(tinyh264_input_append(&b, storage + 4, 4));
+    assert(memcmp(storage + 6, (const uint8_t[]){5,6,7,8}, 4) == 0);
+    assert(tinyh264_input_size(&b) == 10);
+
     tinyh264_input_clear(&b);
     assert(tinyh264_input_size(&b) == 0);
     assert(!tinyh264_input_init(NULL, storage, sizeof(storage)));
