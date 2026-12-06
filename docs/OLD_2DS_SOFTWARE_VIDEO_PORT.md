@@ -50,7 +50,9 @@ A diagnostic CIA cannot be made by merely removing the model check:
 
 ## Build automation status
 
-The experimental branch now has a GitHub Actions workflow for a baseline New 3DS build, and the dependency build scripts/toolchain no longer contain fixed Windows or single-installation devkitPro paths. The workflow has been committed, but no successful Actions run or build artifact has been observed yet. This is build infrastructure only; it is not evidence of Old 2DS support.
+The experimental branch has a GitHub Actions workflow for a baseline New 3DS build, and the dependency build scripts/toolchain no longer contain fixed Windows or single-installation devkitPro paths. On 2026-12-06, workflow run 7 (commit `22dfa92fe3816d9304ec96f8e6df12462655cfd4`) successfully built the transport/audio dependencies, compiled Kasumi, and uploaded the `kasumi-new3ds-ci-build` artifact. The workflow initially failed because GitHub Actions used `sh` while the steps invoked the Bash-only `source` command; explicitly selecting `shell: bash` fixed that CI issue.
+
+This successful artifact is a baseline New 3DS build only. It does not contain an Old 2DS backend and must not be presented as an Old 2DS installable. A successful compile is build-infrastructure validation, not evidence of Old 2DS support.
 
 ## Current safe status
 
