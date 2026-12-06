@@ -16,17 +16,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: devkitpro/devkitarm:latest
+      # Pin the official devkitPro image. It already contains CMake, devkitARM,
+      # 3ds-dev, and 3ds-portlibs; do not mutate its package database in CI.
+      image: devkitpro/devkitarm:20260610
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
-      - name: Install build tools and 3DS libraries
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends cmake make python3
-          dkp-pacman -Sy --noconfirm
-          dkp-pacman -S --noconfirm 3ds-dev 3ds-portlibs
 
       - name: Build transport and audio dependencies
         run: |
