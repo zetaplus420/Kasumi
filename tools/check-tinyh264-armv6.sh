@@ -11,6 +11,7 @@ git -C "$WORK" init -q
 git -C "$WORK" remote add origin https://github.com/udevbe/tinyh264.git
 git -C "$WORK" fetch -q --depth 1 origin "$REVISION"
 git -C "$WORK" checkout -q --detach FETCH_HEAD
+python3 "$(dirname "$0")/patch-tinyh264-consumed.py" "$WORK/native"
 
 mkdir -p "$WORK/objects"
 for source in "$WORK"/native/*.c; do
