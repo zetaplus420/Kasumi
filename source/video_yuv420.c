@@ -49,3 +49,30 @@ bool video_yuv420_to_rgb565(const uint8_t *y_plane,
     }
     return true;
 }
+
+bool video_yuv420_contiguous_to_rgb565(const uint8_t *image,
+                                       uint16_t *destination,
+                                       size_t destination_stride,
+                                       unsigned width,
+                                       unsigned height)
+{
+    if (!image || !width || !height) return false;
+
+    const size_t chroma_width = ((size_t)width + 1u) / 2u;
+    const size_t chroma_height = ((size_t)height + 1u) / 2u;
+    if ((size_t)height > SIZE_MAX / (size_t)width ||
+        chroma_height > SIZE_MAX / chroma_width)
+        return false;
+
+    const size_t y_bytes = (size_t)width * height;
+    const size_t chroma_bytes = chroma_width * chroma_height;
+    if (y_bytes > SIZE_MAX - chroma_bytes ||
+        y_bytes + chroma_bytes > SIZE_MAX - chroma_bytes)
+        return false;
+
+    const uint8_t *cb_plane = image + y_bytes;
+    const uint8_t *cr_plane = cb_plane + chroma_bytes;
+    return video_yuv420_to_rgb565(image, cb_plane, cr_plane,
+                                  width, chroma_width, destination,
+                                  destination_stride, width, height);
+}
