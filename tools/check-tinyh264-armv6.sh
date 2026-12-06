@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${CC:?Run after sourcing the devkitPro environment so CC targets ARM.}"
+CC="${CC:-arm-none-eabi-gcc}"
+command -v "$CC" >/dev/null 2>&1 || { echo "ARM compiler not found: $CC" >&2; exit 1; }
 readonly REVISION="524a702b6d98f8b9271238fdda9a064a1e6861e7"
 readonly WORK="build/tinyh264-armv6-check"
 rm -rf "$WORK"
@@ -20,3 +21,4 @@ for source in "$WORK"/native/*.c; do
 done
 
 echo "TinyH264 native C sources compile for ARMv6K."
+"$(${CC} --version | head -n 1)"
