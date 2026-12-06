@@ -103,3 +103,24 @@ The presentation code now uses the backend-neutral interface for the operations 
 The MVD adapter implements these operations by forwarding to the existing MVD functions, so the New 3DS path retains its current behavior. `source/3ds/render.c` no longer includes `mvd_video.h` or calls MVD symbols directly.
 
 This is an architectural separation only. It does not provide a software decoder, Old 2DS platform profile, or Old 2DS package. The main application/UI still has MVD-specific statistics and zoom controls, and the platform/model gate and release RSF remain New-3DS-only. A future old-model renderer must select the classic framebuffer path and must never call the optional wide-surface methods.
+
+
+## Old 2DS readiness gate and diagnostic plan
+
+The Makefile now exposes `make old2ds-check`. It intentionally exits non-zero and produces no CIA while the Old 2DS implementation is incomplete. This prevents a New 3DS build from being mislabeled as an Old 2DS package.
+
+### Remaining blockers verified in source
+- `plat_model_supported()` in `source/3ds/system.c` currently accepts only `APT_CheckNew3DS()`.
+- `Makefile` builds an SMDH with the `new3ds` flag and uses the existing New 3DS RSF.
+- `source/main.c` still calls MVD-specific state, zoom, decode-statistics and frame APIs directly. The transport and renderer seams alone are therefore not sufficient to select a software decoder.
+- `source/3ds/render.c` still relies on the existing framebuffer/GPU presentation assumptions. A classic software frame presenter needs a defined pixel format, stride, cache flush and ownership contract.
+- No H.264 software decoder has been added or linked. A low-resolution stream request is not yet negotiated by this code.
+
+### Safe diagnostic sequence (not yet implemented as a CIA)
+1. Add a dedicated diagnostic app identity and Old 2DS RSF/SMDH, without replacing the stable app.
+2. Keep the existing New 3DS backend selected by default; reject Old 2DS at startup until the software backend is present.
+3. Add a no-game-launch diagnostic screen that records model, free linear memory, service initialization and negotiated stream dimensions.
+4. Only after decoder integration, add H.264 SPS/level/profile and decoded-frame timing diagnostics.
+5. Produce a QR-installable CIA only after CI builds the Old 2DS target and the user verifies launch on hardware.
+
+Current CI result for the renderer-interface commit `b4e8a670e3badda24aa93aa3a53139e6c02d6da9`: build job completed successfully. That validates the refactor at that commit, not the current follow-up commit or Old 2DS compatibility.
