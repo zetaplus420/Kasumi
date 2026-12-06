@@ -41,6 +41,11 @@ jobs:
           source /etc/profile.d/devkit-env.sh
           make old2ds-tinyh264-memory-test
 
+      - name: Run TinyH264 host lifecycle smoke test
+        shell: bash
+        run: |
+          bash tools/check-tinyh264-host.sh
+
       - name: Probe TinyH264 ARMv6K portability
         shell: bash
         run: |
