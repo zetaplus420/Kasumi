@@ -90,3 +90,16 @@ The first low-risk code step is now committed:
 - The Makefile already discovers all C files under `source/3ds`, so the adapter is included by the existing build without a build-list change.
 
 This is deliberately only the transport seam. The renderer and user interface still use MVD-specific queue, GPU-surface, zoom, and performance APIs; those remain the next separation boundary. The adapter is currently MVD-only, so this commit does not add Old 2DS runtime support or change the model gate/package profile. CI is being used to verify that New 3DS behavior still compiles.
+
+
+## Renderer backend seam (2026-12-06)
+
+The presentation code now uses the backend-neutral interface for the operations it needs:
+- wide-surface capability and frame queue depth;
+- frame age/size and queue trimming;
+- optional GPU-surface acquire/release;
+- wide output dimensions and crop.
+
+The MVD adapter implements these operations by forwarding to the existing MVD functions, so the New 3DS path retains its current behavior. `source/3ds/render.c` no longer includes `mvd_video.h` or calls MVD symbols directly.
+
+This is an architectural separation only. It does not provide a software decoder, Old 2DS platform profile, or Old 2DS package. The main application/UI still has MVD-specific statistics and zoom controls, and the platform/model gate and release RSF remain New-3DS-only. A future old-model renderer must select the classic framebuffer path and must never call the optional wide-surface methods.
