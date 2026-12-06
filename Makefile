@@ -168,12 +168,13 @@ old2ds-tinyh264-input-test: | $(BUILD)
 		-o $(BUILD)/tinyh264_input_buffer_test
 	@$(BUILD)/tinyh264_input_buffer_test
 
-# Deliberately fail closed: the current application still requires MVD,
-# New-3DS-only presentation services and a new3ds SMDH/RSF. Do not produce
-# an installable CIA that could be mistaken for an Old 2DS build.
-old2ds-check:
-	@echo "Old 2DS target is not ready: software H.264 backend, classic renderer,"
-	@echo "Old 2DS model gate, memory profile and CIA RSF/SMDH are not implemented."
+# Run every host-side Old 2DS prerequisite test, then deliberately fail
+# closed until the software backend is connected and the target/package are
+# independently validated. This target never produces an installable CIA.
+old2ds-check: old2ds-framebuffer-test old2ds-yuv420-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test
+	@echo "Host-side framebuffer, YUV420 and TinyH264 support tests passed."
+	@echo "Old 2DS target is not ready: software H.264 backend is not connected,"
+	@echo "the model gate, memory profile and CIA RSF/SMDH are not implemented."
 	@echo "No CIA was produced. Use the New 3DS target only on supported hardware."
 	@exit 2
 

@@ -34,8 +34,9 @@ static void present_video(void)
     if (frame == last_frame) return;
     last_frame = frame;
     ++g_shown_frames;
-    /* MVD frames are copied into the single-buffered top framebuffer by the
-     * CPU; flush them to memory and re-present that buffer. */
+    /* The classic backend writes its decoded frame into the single-buffered
+     * top framebuffer; MVD has already copied its frame there. Flush and
+     * re-present the buffer in either case. */
     u16 width = 0, height = 0;
     u8 *framebuffer = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &width, &height);
     if (framebuffer) {
