@@ -180,3 +180,9 @@ TinyH264 is now a credible candidate to port and measure, not a selected or inte
 - CI run 47593085489 completed successfully: the framebuffer host tests passed, the transport/audio dependencies built, the existing Kasumi New 3DS target built, and the CI artifact uploaded.
 
 This validates the conversion helper and confirms the current branch still builds for New 3DS. It is not an Old 2DS build, a decoder benchmark, or a hardware test.
+
+## TinyH264 ARMv6K compile and link smoke test (2026-12-06)
+
+The pinned TinyH264 native decoder sources now pass an ARMv6K compile **and link** check in CI. The check links a small caller against every native decoder object and exercises the public allocation / initialization / shutdown API at program startup in the test harness. This catches missing symbols and basic API/linkage problems that a compile-only check would miss.
+
+The test does **not** decode a real H.264 access unit, validate the negotiated GFN bitstream, measure decode speed, or measure peak memory. It is not evidence that the decoder can sustain video on an Old 2DS. Those remain separate gates before integration. The decoder remains an isolated upstream candidate; no TinyH264 code has been added to the application runtime.
