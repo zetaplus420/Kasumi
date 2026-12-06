@@ -102,7 +102,7 @@ The presentation code now uses the backend-neutral interface for the operations 
 
 The MVD adapter implements these operations by forwarding to the existing MVD functions, so the New 3DS path retains its current behavior. `source/3ds/render.c` no longer includes `mvd_video.h` or calls MVD symbols directly.
 
-This is an architectural separation only. It does not provide a software decoder, Old 2DS platform profile, or Old 2DS package. The main application/UI still has MVD-specific statistics and zoom controls, and the platform/model gate and release RSF remain New-3DS-only. A future old-model renderer must select the classic framebuffer path and must never call the optional wide-surface methods.
+This is an architectural separation only. It does not provide a software decoder, Old 2DS platform profile, or Old 2DS package. The main application/UI now routes session, zoom, decode-statistics and frame-state calls through the backend interface. The MVD-specific calls are confined to the New 3DS adapter. The platform/model gate and release RSF remain New-3DS-only. A future old-model renderer must select the classic framebuffer path and must never call the optional wide-surface methods.
 
 
 ## Old 2DS readiness gate and diagnostic plan
@@ -112,7 +112,7 @@ The Makefile now exposes `make old2ds-check`. It intentionally exits non-zero an
 ### Remaining blockers verified in source
 - `plat_model_supported()` in `source/3ds/system.c` currently accepts only `APT_CheckNew3DS()`.
 - `Makefile` builds an SMDH with the `new3ds` flag and uses the existing New 3DS RSF.
-- `source/main.c` still calls MVD-specific state, zoom, decode-statistics and frame APIs directly. The transport and renderer seams alone are therefore not sufficient to select a software decoder.
+- `source/main.c`, `source/3ds/render.c` and `source/webrtc_transport.c` now use the backend-neutral interface; only `source/3ds/video_backend_mvd.c` calls MVD functions. This removes one major selection obstacle, but the interface still contains optional GPU/wide operations that a software backend must explicitly decline.
 - `source/3ds/render.c` still relies on the existing framebuffer/GPU presentation assumptions. A classic software frame presenter needs a defined pixel format, stride, cache flush and ownership contract.
 - No H.264 software decoder has been added or linked. A low-resolution stream request is not yet negotiated by this code.
 
