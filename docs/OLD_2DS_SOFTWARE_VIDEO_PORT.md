@@ -218,3 +218,8 @@ This converter is not yet connected to TinyH264 or the Old 2DS framebuffer backe
 
 
 A follow-up source inspection of TinyH264's DPB confirms that the public decoder returns the base of one contiguous allocation: width*height luma bytes, followed by one Cb plane and one Cr plane, each (width/2)*(height/2) bytes for the macroblock-aligned coded dimensions. A wrapper now computes those plane offsets with overflow checks and feeds them into the tested YUV420 converter. The host test includes this exact contiguous-output layout. This is still only a conversion adapter: it does not yet own or invoke a TinyH264 decoder instance, and the callback has not yet been changed to use it.
+
+
+## Contiguous output wrapper CI result
+
+The host YUV420 tests now also cover the exact contiguous Y/Cb/Cr image layout returned by TinyH264. GitHub Actions run 47594592503 passed the framebuffer conversion tests, YUV420 conversion tests (including the contiguous wrapper), DPB memory estimate tests, TinyH264 ARMv6K compile/link smoke test, transport/audio dependency build, and the existing Kasumi build. The CI artifact upload was still running when this note was written. This remains a New 3DS build and does not mean TinyH264 is integrated or that Old 2DS playback works.
