@@ -73,8 +73,11 @@ int main(void)
     /* Input may already have been consumed before the decoder detects that
      * the access unit cannot produce a picture. Preserve that count, but
      * ensure no stale picture pointer or dimensions escape on failure. */
-    if (picture != NULL || width != 0 || height != 0 || consumed > sizeof(input))
+    if (picture != NULL || width != 0 || height != 0 || consumed > sizeof(input)) {
+        fprintf(stderr, "TinyH264 no-progress outputs: picture=%p width=%u height=%u consumed=%zu input=%zu\\n",
+                (const void *)picture, width, height, consumed, sizeof(input));
         return 15;
+    }
 
     tinyh264_adapter_destroy(decoder);
     tinyh264_adapter_destroy(NULL);
