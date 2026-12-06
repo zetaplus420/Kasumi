@@ -29,6 +29,12 @@ jobs:
           source /etc/profile.d/devkit-env.sh
           make old2ds-framebuffer-test
 
+      - name: Probe TinyH264 ARMv6K portability
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          bash tools/check-tinyh264-armv6.sh
+
       - name: Build transport and audio dependencies
         shell: bash
         run: |
