@@ -1,0 +1,43 @@
+# Old 2DS software-video port investigation
+
+Status: source-level feasibility study. No Old 2DS binary is produced by this document.
+
+## New evidence: software H.264 is possible, but only at a much smaller stream size
+
+The public GPL-3.0 project [PotatoStream](https://github.com/PainDe0Mie/PotatoStream) supports Old 3DS/2DS by using a software FFmpeg H.264 decoder, ARMv6/VFP optimizations, frame skipping, and the 3DS Y2R unit for YUV-to-RGB conversion. Its documented default Old-model profile is 320x192 at 20 FPS; it also documents lower-performance tradeoffs for larger profiles. This disproves the earlier broad assumption that software H.264 is inherently impossible on Old 2DS.
+
+The relevant reference implementation files inspected on its `n3ds-main` branch are:
+
+- `src/video/potato_sw_video.cpp`: FFmpeg decode-unit handling, output queueing, frame timing, and asynchronous presentation.
+- `src/video/n3ds_video_soft.cpp`: software decoder and Y2R conversion path.
+- `3ds/build-ffmpeg.sh`: ARMv6/VFP FFmpeg build configuration.
+- `src/video/n3ds_video_mvd.cpp`: New-model MVD path and explicit New 3DS hardware check.
+
+Kasumi is also GPL-3.0, so a port may be license-compatible, provided the required notices, corresponding source, and third-party licence obligations are preserved. Do not copy code without carrying its notices and checking the exact files' licences.
+
+## The more serious Kasumi-specific blocker: the stream resolution
+
+Kasumi's current `source/stream_profile.c` requests 960x544 (the server has been observed to send 960x540). Its own comments record that requesting 800x480 caused NVIDIA to substitute 1280x800. The current GFN path therefore does not have evidence that it can obtain PotatoStream's small 320x192 / 20 FPS profile.
+
+This matters more than simply having an H.264 decoder: 960x540 contains about 8.4 times as many pixels per frame as 320x192, and Kasumi currently targets 30 FPS. A software decoder that works for PotatoStream's small Sunshine stream cannot be assumed to keep up with Kasumi's larger GFN stream. The server-side resolution negotiation must be proven first.
+
+Kasumi already has a diagnostic resolution-probe mechanism in `source/main.c`: it reads `sdmc:/3ds/kasumi/probe.txt`, requests each listed size, and records the actual dimensions reported by the stream in `probe-results.txt`. This is the safest next experiment because it can establish whether GFN honours a small requested size before any large decoder port is attempted.
+
+## Port architecture if the server accepts a small stream
+
+1. **Keep the New 3DS MVD backend unchanged.** Do not remove the New-model guard from `plat_model_supported()` until a separate old-model backend is selected safely.
+2. **Separate the video API from its MVD implementation.** The current public interface is named `mvd_video_*` in `include/mvd_video.h`, but is consumed by transport and rendering code. Introduce a backend-neutral interface or a carefully isolated compile-time dispatch so render/transport do not depend on MVD internals.
+3. **Add an Old-model FFmpeg backend.** Port the minimum required H.264 decoder configuration from the PotatoStream approach, built for ARMv6K/VFP rather than NEON. Keep all FFmpeg configuration, patches, and licence notices in source control.
+4. **Use Y2R for colour conversion.** The Old 2DS has the Y2R conversion service even though it lacks New-model MVD. Confirm alignment, stride, cache flushes, and BT.601/BT.709 colour handling against real output.
+5. **Use an Old-model stream profile only if GFN supports it.** Start conservatively around 320x192 / 20 FPS; do not silently claim 960x540 is viable.
+6. **Rework thread placement.** Kasumi currently defines `PLAT_CORE_MEDIA = 2`, which is a New-model scheduling assumption. Old hardware needs a valid core assignment and careful CPU budgeting for decode, networking, audio, and presentation.
+7. **Measure on physical Old 2DS.** Record decode time, frame drops, queue age, audio delay, and stability over a sustained session. An emulator or a successful compile is not proof of usable performance.
+
+## Decision gate
+
+- If GFN can be made to send a small stream and the decoder stays within the frame budget, continue the Old 2DS backend.
+- If GFN insists on 960x540 or larger, stop the full-streaming port rather than shipping a build that opens but cannot play. A separate menu-only build would not meet the goal of cloud gaming.
+
+## Current safe status
+
+The existing New 3DS model check and MVD-only release packaging remain in place. No Old 2DS CIA, QR, or compatibility claim is made by this branch.
