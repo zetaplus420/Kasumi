@@ -15,10 +15,13 @@ typedef enum {
 /* Allocate and initialize one software decoder. */
 TinyH264Adapter *tinyh264_adapter_create(void);
 
-/* Feed one complete Annex-B access unit. The input buffer must remain writable
- * for the duration of this call. A frame pointer is decoder-owned and remains
- * valid only until the next decode call or destroy. Width/height are coded
- * dimensions; the caller must apply visible cropping separately. */
+/* Experimental low-level probe only, not yet a production streaming API.
+ * Feed Annex-B bytes; the input buffer must remain writable for this call.
+ * TinyH264's current wrapper does not report bytes consumed, and picture-ready
+ * can depend on the next access-unit boundary. The caller must not assume one
+ * call maps to one output frame until a stream-level test establishes buffering
+ * and replay semantics. A frame pointer is decoder-owned and remains valid only
+ * until the next decode call or destroy. Dimensions are coded dimensions. */
 TinyH264AdapterResult tinyh264_adapter_decode(
     TinyH264Adapter *adapter,
     uint8_t *annex_b,
