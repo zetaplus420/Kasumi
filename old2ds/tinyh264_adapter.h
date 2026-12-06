@@ -28,7 +28,8 @@ TinyH264AdapterResult tinyh264_adapter_decode(
     size_t size,
     const uint8_t **yuv420,
     unsigned *coded_width,
-    unsigned *coded_height);
+    unsigned *coded_height,
+    size_t *bytes_consumed);
 
 /* Release decoder memory. Safe to call with NULL. */
 void tinyh264_adapter_destroy(TinyH264Adapter *adapter);
