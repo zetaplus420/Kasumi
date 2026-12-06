@@ -49,9 +49,14 @@ if "h264bsdDecodeWithConsumed" not in c:
 
     *consumedBytes = totalBytes;
     if (retCode == H264BSD_PIC_RDY) {
+        dpbOutPicture_t *outputPicture = h264bsdDpbOutputPicture(pStorage->dpb);
+        /* The DPB can have no displayable picture even when the decode
+         * state reports a completed picture. Never dereference a NULL output. */
+        if (!outputPicture || !outputPicture->data)
+            return H264BSD_ERROR;
         *width = (pStorage->activeSps->picWidthInMbs) * 16;
         *height = (pStorage->activeSps->picHeightInMbs) * 16;
-        *picture = h264bsdDpbOutputPicture(pStorage->dpb)->data;
+        *picture = outputPicture->data;
     }
 
     return retCode;
