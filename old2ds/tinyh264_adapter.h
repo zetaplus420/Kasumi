@@ -15,13 +15,18 @@ typedef enum {
 /* Allocate and initialize one software decoder. */
 TinyH264Adapter *tinyh264_adapter_create(void);
 
-/* Experimental low-level probe only, not yet a production streaming API.
- * Feed Annex-B bytes; the input buffer must remain writable for this call.
- * TinyH264's current wrapper does not report bytes consumed, and picture-ready
- * can depend on the next access-unit boundary. The caller must not assume one
- * call maps to one output frame until a stream-level test establishes buffering
- * and replay semantics. A frame pointer is decoder-owned and remains valid only
- * until the next decode call or destroy. Dimensions are coded dimensions. */
+/* Experimental low-level API; not yet connected to the application backend.
+ * Feed writable Annex-B bytes. bytes_consumed reports the prefix consumed;
+ * preserve the unconsumed suffix for the next call.
+ *
+ * FRAME_READY may report zero consumed bytes: TinyH264 can leave the next
+ * access-unit boundary NAL for replay. In that case, deliver the frame but do
+ * not immediately retry the unchanged buffer; append newly received bytes
+ * first, then retry from the same unconsumed prefix.
+ *
+ * The returned YUV420 pointer is decoder-owned and remains valid only until
+ * the next decode call or destroy. Dimensions are macroblock-coded dimensions,
+ * which may be larger than the visible SPS dimensions. */
 TinyH264AdapterResult tinyh264_adapter_decode(
     TinyH264Adapter *adapter,
     uint8_t *annex_b,
