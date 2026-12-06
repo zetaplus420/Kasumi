@@ -70,7 +70,11 @@ int main(void)
     if (tinyh264_adapter_decode(decoder, input, sizeof(input), &picture,
                                 &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
         return 14;
-    if (!outputs_cleared(picture, width, height, consumed)) return 15;
+    /* Input may already have been consumed before the decoder detects that
+     * the access unit cannot produce a picture. Preserve that count, but
+     * ensure no stale picture pointer or dimensions escape on failure. */
+    if (picture != NULL || width != 0 || height != 0 || consumed > sizeof(input))
+        return 15;
 
     tinyh264_adapter_destroy(decoder);
     tinyh264_adapter_destroy(NULL);
