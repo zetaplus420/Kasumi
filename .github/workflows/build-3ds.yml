@@ -41,6 +41,12 @@ jobs:
           source /etc/profile.d/devkit-env.sh
           make old2ds-tinyh264-memory-test
 
+      - name: Test TinyH264 stable input buffer
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-tinyh264-input-test
+
       - name: Run TinyH264 host lifecycle smoke test
         shell: bash
         run: |
