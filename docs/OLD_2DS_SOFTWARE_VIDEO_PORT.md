@@ -63,8 +63,8 @@ The existing New 3DS model check and MVD-only release packaging remain in place.
 A closer call-site inspection shows that replacing the decoder alone is not enough:
 
 - `include/mvd_video.h` exposes a broad MVD-shaped API: initialization, submit/resync, decoder health, frame queues, decode timing, wide-frame GPU surfaces, zoom/crop, and HD-specific controls.
-- `source/webrtc_transport.c` directly owns decoder lifecycle and invokes MVD-specific configuration (`mvd_video_set_hd_mode`, `mvd_video_set_big_work`) as well as submit, health, resync, queue, and timing calls. The transport layer therefore needs a backend-neutral lifecycle/configuration contract before a software decoder can be selected safely.
-- `source/3ds/render.c` has a normal framebuffer presentation path plus a separate wide-video path that consumes MVD's GPU surface and MVD queue/age/size metrics. The Old 2DS backend should initially use the classic framebuffer path; it must not enter the wide GPU-surface path until a software backend can supply the exact surface contract.
+- The transport's MVD-specific lifecycle/configuration calls have since been moved behind `video_backend.h`; `source/webrtc_transport.c` now configures the backend without naming MVD symbols.
+- `source/3ds/render.c` has a normal framebuffer path plus a separate wide-video GPU path. A backend hook now owns classic framebuffer presentation; the Old 2DS backend can use that path while reporting `video_backend_wide() == false`.
 - `source/main.c` uses MVD-only statistics and zoom/pan controls in multiple UI paths, and its developer resolution probe automatically launches a configured game. That probe is not suitable as-is for a user-facing Old 2DS diagnostic package.
 - `include/platform.h` hardcodes `PLAT_CORE_MEDIA = 2`; `source/3ds/platform.c` forwards that value to libctru `threadCreate`. The current platform header also labels the model family as New 3DS. These must become model-profile properties, not global assumptions.
 - The Makefile's CIA recipe unconditionally adds the `new3ds` SMDH flag and uses the New 3DS RSF profile. Merely changing the runtime model check would leave packaging incompatible.
@@ -78,7 +78,7 @@ A closer call-site inspection shows that replacing the decoder alone is not enou
 5. Add a manual-start diagnostic path that records stream SPS dimensions and negotiated resolution without auto-launching a game.
 6. Only after the diagnostic proves GFN accepts a small stream, integrate and benchmark a licensed ARMv6 software decoder and Y2R conversion on physical hardware.
 
-No runtime/backend code has been switched by this investigation. This is intentionally a source-contract inventory, not a compatibility patch.
+This section records the initial inventory; subsequent sections below document the backend and renderer changes that have since been committed.
 
 ## Backend-neutral transport seam (2026-12-06)
 
@@ -89,7 +89,7 @@ The first low-risk code step is now committed:
 - Migrated `source/webrtc_transport.c` to this interface. The WebRTC transport no longer includes `mvd_video.h` or names MVD-specific modes/services.
 - The Makefile already discovers all C files under `source/3ds`, so the adapter is included by the existing build without a build-list change.
 
-This is deliberately only the transport seam. The renderer and user interface still use MVD-specific queue, GPU-surface, zoom, and performance APIs; those remain the next separation boundary. The adapter is currently MVD-only, so this commit does not add Old 2DS runtime support or change the model gate/package profile. CI is being used to verify that New 3DS behavior still compiles.
+This was the transport seam at the time. Later changes moved renderer, UI, zoom and performance calls behind the same interface. The adapter remains MVD-only, so these changes do not add Old 2DS runtime support or change the model gate/package profile.
 
 
 ## Renderer backend seam (2026-12-06)
@@ -113,8 +113,9 @@ The Makefile now exposes `make old2ds-check`. It intentionally exits non-zero an
 - `plat_model_supported()` in `source/3ds/system.c` currently accepts only `APT_CheckNew3DS()`.
 - `Makefile` builds an SMDH with the `new3ds` flag and uses the existing New 3DS RSF.
 - `source/main.c`, `source/3ds/render.c` and `source/webrtc_transport.c` now use the backend-neutral interface; only `source/3ds/video_backend_mvd.c` calls MVD functions. This removes one major selection obstacle, but the interface still contains optional GPU/wide operations that a software backend must explicitly decline.
-- `source/3ds/render.c` still relies on the existing framebuffer/GPU presentation assumptions. A classic software frame presenter needs a defined pixel format, stride, cache flush and ownership contract.
-- No H.264 software decoder has been added or linked. A low-resolution stream request is not yet negotiated by this code.
+- The classic renderer now calls `video_backend_present_classic(framebuffer, width, height)`. The MVD adapter intentionally does nothing there because MVD already copies into the framebuffer. A software adapter must implement correct framebuffer rotation, pixel format, stride and cache-safe ownership before it can be enabled.
+- `stream_profile_width()` and `stream_profile_height()` feed the GeForce NOW physical-resolution metadata, monitor dimensions and NVST QoS request. The current default is 960×544. The server's actual output must still be verified from the received SPS; a requested size is not a guarantee.
+- The current WebRTC SDP advertises H.264 Constrained Baseline (`profile-level-id=42e01f`, packetization-mode 1). This narrows decoder requirements, but the stream's actual SPS/profile/level and coding tools still need validation before choosing a software decoder.
 
 ### Safe diagnostic sequence (not yet implemented as a CIA)
 1. Add a dedicated diagnostic app identity and Old 2DS RSF/SMDH, without replacing the stable app.
@@ -124,3 +125,26 @@ The Makefile now exposes `make old2ds-check`. It intentionally exits non-zero an
 5. Produce a QR-installable CIA only after CI builds the Old 2DS target and the user verifies launch on hardware.
 
 Current CI result for the renderer-interface commit `b4e8a670e3badda24aa93aa3a53139e6c02d6da9`: build job completed successfully. That validates the refactor at that commit, not the current follow-up commit or Old 2DS compatibility.
+
+
+## Classic framebuffer seam and decoder feasibility (2026-12-06)
+
+A further renderer step is committed:
+
+- Added `video_backend_present_classic(framebuffer, width, height)` to the backend contract.
+- `render.c` calls this hook before flushing the top framebuffer.
+- The MVD adapter implements it as a no-op because the existing MVD classic path already copies decoded pixels into the top framebuffer. This preserves current New 3DS behavior while defining where a software backend will write its RGB565 output.
+- The wide GPU-surface path remains separate. An Old 2DS backend must report no wide-surface capability and stay on the classic path.
+
+The stream request path is now better understood:
+- GeForce NOW's request metadata and monitor dimensions both use `stream_profile_width()` / `stream_profile_height()`.
+- The current default is 960×544; a developer override exists, but it is not an Old 2DS profile and does not prove that the server honours a smaller request.
+- Kasumi's WebRTC SDP advertises H.264 Constrained Baseline with `profile-level-id=42e01f` and packetization mode 1. This is promising for a compact CAVLC decoder, but actual incoming SPS/PPS and slice features still have to be checked.
+
+Decoder candidate review:
+- TinyH264 is a small C++ Baseline/CAVLC implementation intended for constrained microcontrollers. Its published performance figures are for QCIF on other microcontrollers, not the Old 2DS CPU, so they cannot be treated as evidence of real-time performance here.
+- The existing project is C-first, and the 3DS ARM11 target is ARMv6K without NEON. Any candidate must build without ARMv7/NEON-only paths, fit the linear-memory budget, support the actual stream syntax, and be benchmarked on hardware.
+- No decoder has been imported or linked yet. A candidate will not be selected solely because its README says "embedded" or "small".
+
+### Current CI evidence
+GitHub Actions run `47592583587` completed successfully for the transport/backend-neutral changes and uploaded a `kasumi-new3ds-ci-build` artifact. The newer classic-framebuffer hook is being checked separately. Neither run constitutes an Old 2DS build or compatibility test.
