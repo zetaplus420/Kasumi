@@ -10,7 +10,7 @@ bool tinyh264_input_init(TinyH264InputBuffer *b, uint8_t *storage, size_t capaci
 bool tinyh264_input_append(TinyH264InputBuffer *b, const uint8_t *bytes, size_t size)
 {
     if (!b || !b->storage || (!bytes && size) || size > tinyh264_input_free(b)) return false;
-    if (size) memcpy(b->storage + b->tail, bytes, size);
+    if (size) memmove(b->storage + b->tail, bytes, size);
     b->tail += size;
     return true;
 }
