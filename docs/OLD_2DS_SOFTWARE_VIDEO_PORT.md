@@ -38,6 +38,20 @@ Kasumi already has a diagnostic resolution-probe mechanism in `source/main.c`: i
 - If GFN can be made to send a small stream and the decoder stays within the frame budget, continue the Old 2DS backend.
 - If GFN insists on 960x540 or larger, stop the full-streaming port rather than shipping a build that opens but cannot play. A separate menu-only build would not meet the goal of cloud gaming.
 
+## Additional Old-model packaging and runtime gates
+
+A diagnostic CIA cannot be made by merely removing the model check:
+
+- `resources/app.rsf` currently requests the New-model extended memory mode (124 MB), 804 MHz CPU speed, L2 cache, and the MVD service dependency. An Old 2DS diagnostic package needs a separate RSF profile that stays within the Old-model memory/CPU limits and does not request MVD.
+- `Makefile` currently marks the CIA SMDH as `new3ds`; the diagnostic target must omit that flag and use its own product code/title ID so it cannot overwrite the normal Kasumi installation.
+- `include/platform.h` pins the media thread to core 2. Old 2DS only has the main core plus one additional application core, so the diagnostic build needs an Old-model core assignment (core 1), then the final decoder port must budget both cores carefully.
+- `source/webrtc_transport.c` treats the absence of decoded frames for 10 seconds as a decoder failure. A resolution-only diagnostic backend must explicitly bypass that timeout while still recording the SPS dimensions; otherwise it will reconnect before a useful measurement is complete.
+- The existing `probe.txt` mode can automatically launch a game from the library. A user-facing diagnostic build should not start a paid/queued game without an explicit action. The test should begin only after the player manually launches a game.
+
+## Build automation status
+
+The experimental branch now has a GitHub Actions workflow for a baseline New 3DS build, and the dependency build scripts/toolchain no longer contain fixed Windows or single-installation devkitPro paths. The workflow has been committed, but no successful Actions run or build artifact has been observed yet. This is build infrastructure only; it is not evidence of Old 2DS support.
+
 ## Current safe status
 
 The existing New 3DS model check and MVD-only release packaging remain in place. No Old 2DS CIA, QR, or compatibility claim is made by this branch.
