@@ -1,17 +1,23 @@
-#include "h264bsd_decoder.h"
+#include "tinyh264_adapter.h"
+
+#include <stdint.h>
 
 int main(void)
 {
-    storage_t *decoder = h264bsdAlloc();
+    TinyH264Adapter *decoder = tinyh264_adapter_create();
     if (!decoder) return 1;
 
-    const u32 result = h264bsdInit(decoder, 1);
-    if (result != 0) {
-        h264bsdFree(decoder);
-        return 2;
-    }
+    const uint8_t *picture = (const uint8_t *)(uintptr_t)1;
+    unsigned width = 123, height = 456;
 
-    h264bsdShutdown(decoder);
-    h264bsdFree(decoder);
+    /* Invalid input must be rejected without exposing stale output values. */
+    if (tinyh264_adapter_decode(decoder, NULL, 0, &picture, &width, &height)
+        != TINYH264_ADAPTER_ERROR)
+        return 2;
+    if (picture != NULL || width != 0 || height != 0)
+        return 3;
+
+    tinyh264_adapter_destroy(decoder);
+    tinyh264_adapter_destroy(NULL);
     return 0;
 }
