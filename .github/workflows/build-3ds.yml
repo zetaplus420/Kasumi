@@ -29,6 +29,12 @@ jobs:
           source /etc/profile.d/devkit-env.sh
           make old2ds-framebuffer-test
 
+      - name: Test software YUV420 to RGB565 conversion
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-yuv420-test
+
       - name: Test TinyH264 DPB memory estimate
         shell: bash
         run: |
