@@ -29,6 +29,12 @@ jobs:
           source /etc/profile.d/devkit-env.sh
           make old2ds-framebuffer-test
 
+      - name: Test TinyH264 DPB memory estimate
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-tinyh264-memory-test
+
       - name: Probe TinyH264 ARMv6K portability
         shell: bash
         run: |
