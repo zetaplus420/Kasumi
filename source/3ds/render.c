@@ -38,7 +38,10 @@ static void present_video(void)
      * CPU; flush them to memory and re-present that buffer. */
     u16 width = 0, height = 0;
     u8 *framebuffer = gfxGetFramebuffer(GFX_TOP, GFX_LEFT, &width, &height);
-    if (framebuffer) GSPGPU_FlushDataCache(framebuffer, (u32)width * height * 2);
+    if (framebuffer) {
+        video_backend_present_classic(framebuffer, width, height);
+        GSPGPU_FlushDataCache(framebuffer, (u32)width * height * 2);
+    }
     gfxScreenSwapBuffers(GFX_TOP, false);
 }
 
