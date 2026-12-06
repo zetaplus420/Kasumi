@@ -228,3 +228,8 @@ The host YUV420 tests now also cover the exact contiguous Y/Cb/Cr image layout r
 ## Isolated TinyH264 adapter
 
 Added `old2ds/tinyh264_adapter.c` as a deliberately separate adapter around TinyH264's native API. It owns decoder allocation/init/shutdown, rejects null/empty/oversized inputs, clears output fields on entry, distinguishes a ready picture from a no-picture-yet result, and documents that the returned YUV buffer is decoder-owned and valid only until the next decode/destroy. It reports coded dimensions; visible crop handling remains a caller responsibility. The ARMv6K smoke caller now compiles and links this adapter against every TinyH264 native object. It contains checks for initialization, invalid-input handling, output clearing, and safe null destruction, but the current cross-compile CI does not execute the ARM binary; those runtime checks are not yet verified. It does not yet test a real H.264 stream or connect the adapter to WebRTC/rendering; input access-unit timing/retention must be validated before that integration.
+
+
+### Important stream-boundary limitation
+
+The adapter is intentionally marked experimental. Upstream `h264bsdDecode()` does not expose a consumed-byte count, and its internal decode loop can return a completed picture only after observing the next access-unit boundary. Therefore the current adapter must not be treated as a one-call-per-frame API or connected directly to the WebRTC callback yet. A stream-level harness must establish how to retain/replay boundary data, handle access units split across transport callbacks, and recover after dropped/corrupt input before production integration. The ARMv6K CI step is a compile/link portability check only; it does not execute the ARM binary or decode H.264.
