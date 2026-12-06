@@ -80,7 +80,24 @@ int main(void)
     }
 
     tinyh264_adapter_destroy(decoder);
+
+    /* TinyH264's parser only implements Baseline/Constrained Baseline SPS
+     * syntax. Reject a Main-profile SPS immediately rather than parsing its
+     * profile-specific fields as if they were Baseline syntax. */
+    TinyH264Adapter *profile_decoder = tinyh264_adapter_create();
+    if (!profile_decoder) return 16;
+    uint8_t main_profile_sps[] = {0, 0, 1, 0x67, 77};
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(profile_decoder, main_profile_sps,
+                                sizeof(main_profile_sps), &picture,
+                                &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
+        return 17;
+    if (picture != NULL || width != 0 || height != 0 || consumed > sizeof(main_profile_sps))
+        return 18;
+    tinyh264_adapter_destroy(profile_decoder);
+
     tinyh264_adapter_destroy(NULL);
-    puts("TinyH264 adapter argument and no-progress tests passed");
+    puts("TinyH264 adapter argument, no-progress and profile-guard tests passed");
     return 0;
 }
