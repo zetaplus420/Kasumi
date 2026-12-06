@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CC="${CC:-arm-none-eabi-gcc}"
+CC="${CC:-${DEVKITARM:-/opt/devkitpro/devkitARM}/bin/arm-none-eabi-gcc}"
 command -v "$CC" >/dev/null 2>&1 || { echo "ARM compiler not found: $CC" >&2; exit 1; }
 readonly REVISION="524a702b6d98f8b9271238fdda9a064a1e6861e7"
 readonly WORK="build/tinyh264-armv6-check"
