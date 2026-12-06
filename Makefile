@@ -87,7 +87,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test
+.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test old2ds-tinyh264-memory-test
 all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -146,6 +146,13 @@ old2ds-framebuffer-test: | $(BUILD)
 		tests/video_framebuffer_test.c source/3ds/video_framebuffer.c \
 		-o $(BUILD)/video_framebuffer_test
 	@$(BUILD)/video_framebuffer_test
+
+# Host-only guard for TinyH264's decoded-picture-buffer allocation estimate.
+old2ds-tinyh264-memory-test: | $(BUILD)
+	@$(HOSTCC) -std=c11 -Wall -Wextra -Werror -Iinclude \
+		tests/tinyh264_memory_test.c source/tinyh264_memory.c \
+		-o $(BUILD)/tinyh264_memory_test
+	@$(BUILD)/tinyh264_memory_test
 
 # Deliberately fail closed: the current application still requires MVD,
 # New-3DS-only presentation services and a new3ds SMDH/RSF. Do not produce
