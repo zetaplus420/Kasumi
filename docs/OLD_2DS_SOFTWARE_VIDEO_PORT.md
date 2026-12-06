@@ -186,3 +186,20 @@ This validates the conversion helper and confirms the current branch still build
 The pinned TinyH264 native decoder sources now pass an ARMv6K compile **and link** check in CI. The check links a small caller against every native decoder object and exercises the public allocation / initialization / shutdown API at program startup in the test harness. This catches missing symbols and basic API/linkage problems that a compile-only check would miss.
 
 The test does **not** decode a real H.264 access unit, validate the negotiated GFN bitstream, measure decode speed, or measure peak memory. It is not evidence that the decoder can sustain video on an Old 2DS. Those remain separate gates before integration. The decoder remains an isolated upstream candidate; no TinyH264 code has been added to the application runtime.
+
+
+## TinyH264 memory and input/output review (2026-12-06)
+
+A source review of the pinned upstream decoder confirms that its public C entry point accepts a complete byte-stream access unit (Annex-B NAL sequence) and returns a decoded picture pointer plus coded width/height. The output is planar YUV 4:2:0: luma followed by Cb and Cr planes. The Old 2DS backend will still need a tested YUV420-to-RGB565 conversion before calling the classic framebuffer helper. The current WebRTC video callback already receives assembled access units and passes Annex-B data to the existing backend, so this is a plausible integration boundary, but it has not yet been validated against actual GFN packets.
+
+The DPB allocation is a major memory risk. In no-reordering mode, upstream allocates `max( SPS num_ref_frames, 1 ) + 1` full YUV pictures. Each picture is `picSizeInMbs * 384` bytes (16x16 luma plus two 8x8 chroma planes per macroblock), plus small alignment overhead. Examples, excluding all other decoder/application memory:
+
+| Coded size | SPS reference frames | DPB picture slots | DPB image bytes |
+|---|---:|---:|---:|
+| 320x192 | 1 | 2 | 180 KiB |
+| 320x192 | 4 | 5 | 450 KiB |
+| 320x192 | 16 | 17 | 1,530 KiB |
+| 960x544 | 4 | 5 | 3,825 KiB |
+| 960x544 | 16 | 17 | 13,005 KiB |
+
+The decoder also allocates macroblock state, parameter sets, slice-group maps, and working buffers. Therefore these figures are a lower bound, not a complete RAM estimate. Integration must reject dimensions/reference-frame counts that exceed a measured Old 2DS memory budget, and must measure peak memory on device. The compile/link smoke test does not exercise any of these allocations or decode a picture.
