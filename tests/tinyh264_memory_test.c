@@ -27,11 +27,8 @@ int main(void)
     assert(!tinyh264_dpb_allocation_bytes(0, 192, 1, &bytes));
     assert(!tinyh264_dpb_allocation_bytes(320, 192, 17, &bytes));
     assert(!tinyh264_dpb_allocation_bytes(320, 192, 1, NULL));
-#if SIZE_MAX <= UINT32_MAX
+    /* Extreme dimensions must be rejected when the DPB byte count overflows. */
     assert(!tinyh264_dpb_allocation_bytes(UINT32_MAX, UINT32_MAX, 16, &bytes));
-#else
-    assert(tinyh264_dpb_allocation_bytes(UINT32_MAX, UINT32_MAX, 16, &bytes));
-#endif
     puts("TinyH264 DPB allocation estimates passed");
     return 0;
 }
