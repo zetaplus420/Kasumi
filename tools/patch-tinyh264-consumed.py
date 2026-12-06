@@ -41,9 +41,11 @@ if "h264bsdDecodeWithConsumed" not in c:
          * Otherwise a malformed/incomplete stream can spin forever on the
          * media thread. PIC_RDY may legitimately report zero: the boundary
          * NAL is replayed by TinyH264 on the next call with the same pointer. */
-        if (readBytes > len ||
-            ((retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY) && !readBytes))
+        if (readBytes > len || readBytes > 0xffffffffu - totalBytes ||
+            ((retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY) && !readBytes)) {
+            *consumedBytes = totalBytes;
             return H264BSD_ERROR;
+        }
         totalBytes += readBytes;
     } while (retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY);
 
