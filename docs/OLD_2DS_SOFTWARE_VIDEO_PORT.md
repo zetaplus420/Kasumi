@@ -196,10 +196,15 @@ The DPB allocation is a major memory risk. In no-reordering mode, upstream alloc
 
 | Coded size | SPS reference frames | DPB picture slots | DPB image bytes |
 |---|---:|---:|---:|
-| 320x192 | 1 | 2 | 180 KiB |
-| 320x192 | 4 | 5 | 450 KiB |
-| 320x192 | 16 | 17 | 1,530 KiB |
-| 960x544 | 4 | 5 | 3,825 KiB |
-| 960x544 | 16 | 17 | 13,005 KiB |
+| 320x192 | 1 | 2 | 184,414 bytes (~180 KiB) |
+| 320x192 | 4 | 5 | 461,035 bytes (~450 KiB) |
+| 320x192 | 16 | 17 | 1,567,519 bytes (~1,531 KiB) |
+| 960x544 | 4 | 5 | 3,917,035 bytes (~3,825 KiB) |
+| 960x544 | 16 | 17 | 13,317,919 bytes (~13,006 KiB) |
 
 The decoder also allocates macroblock state, parameter sets, slice-group maps, and working buffers. Therefore these figures are a lower bound, not a complete RAM estimate. Integration must reject dimensions/reference-frame counts that exceed a measured Old 2DS memory budget, and must measure peak memory on device. The compile/link smoke test does not exercise any of these allocations or decode a picture.
+
+
+## Host-side DPB estimate guard
+
+A host-only test now exercises the allocation estimator against representative sizes, non-macroblock-aligned dimensions, invalid inputs, and arithmetic-overflow cases. The first CI attempt correctly exposed a mistaken test expectation for extreme dimensions: the estimator rejected the overflowing allocation, while the test incorrectly expected success on 64-bit hosts. The test expectation was corrected; the estimator itself was behaving safely. The corrected test is awaiting CI confirmation.
