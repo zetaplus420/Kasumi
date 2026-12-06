@@ -208,3 +208,10 @@ The decoder also allocates macroblock state, parameter sets, slice-group maps, a
 ## Host-side DPB estimate guard
 
 A host-only test now exercises the allocation estimator against representative sizes, non-macroblock-aligned dimensions, invalid inputs, and arithmetic-overflow cases. The first CI attempt correctly exposed a mistaken test expectation for extreme dimensions: the estimator rejected the overflowing allocation, while the test incorrectly expected success on 64-bit hosts. The test expectation was corrected; the estimator itself was behaving safely. The corrected test is awaiting CI confirmation.
+
+
+## Software decoder output conversion path
+
+The pinned TinyH264 API returns a decoded picture as a pointer plus coded width and height. Its image implementation stores planar 4:2:0 data in raster planes (Y followed by Cb and Cr), with coded dimensions aligned to macroblocks. A standalone BT.601 limited-range YUV420-to-RGB565 converter has now been added, including independent luma/chroma/destination strides and odd-dimension handling. Host tests cover black, white, red, green, blue, padded rows, odd dimensions, and invalid arguments.
+
+This converter is not yet connected to TinyH264 or the Old 2DS framebuffer backend. CI must pass before treating the helper as validated; actual stream color range/matrix and device performance still need verification.
