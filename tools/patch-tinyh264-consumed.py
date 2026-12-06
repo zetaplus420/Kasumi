@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Apply Kasumi's small API extension to the pinned TinyH264 source tree."""
+from pathlib import Path
+import re
+import sys
+
+native = Path(sys.argv[1])
+source = native / "h264bsd_decoder.c"
+header = native / "h264bsd_decoder.h"
+c = source.read_text()
+h = header.read_text()
+
+if "h264bsdDecodeWithConsumed" not in c:
+    pattern = re.compile(
+        r"u32 h264bsdDecode\\(storage_t \\*pStorage, u8 \\*byteStrm, u32 len, "
+        r"u8 \\*\\*picture, u32 \\*width, u32 \\*height\\) \\{.*?^\\}",
+        re.S | re.M,
+    )
+    replacement = """u32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len,
+    u8 **picture, u32 *width, u32 *height, u32 *consumedBytes)
+{
+    u32 retCode = H264BSD_ERROR;
+    u32 readBytes = 0;
+    u32 totalBytes = 0;
+
+    if (!pStorage || !byteStrm || !picture || !width || !height || !consumedBytes)
+        return H264BSD_ERROR;
+
+    *picture = NULL;
+    *width = 0;
+    *height = 0;
+    *consumedBytes = 0;
+
+    do {
+        if (readBytes > len || readBytes > 0xffffffffu - totalBytes)
+            return H264BSD_ERROR;
+        len -= readBytes;
+        byteStrm += readBytes;
+        retCode = h264bsdDecodeInternal(pStorage, byteStrm, len, &readBytes);
+        totalBytes += readBytes;
+    } while (retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY);
+
+    *consumedBytes = totalBytes;
+    if (retCode == H264BSD_PIC_RDY) {
+        *width = (pStorage->activeSps->picWidthInMbs) * 16;
+        *height = (pStorage->activeSps->picHeightInMbs) * 16;
+        *picture = h264bsdDpbOutputPicture(pStorage->dpb)->data;
+    }
+
+    return retCode;
+}
+
+u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len,
+    u8 **picture, u32 *width, u32 *height)
+{
+    u32 consumedBytes = 0;
+    return h264bsdDecodeWithConsumed(pStorage, byteStrm, len, picture,
+        width, height, &consumedBytes);
+}"""
+    c2, count = pattern.subn(replacement, c, count=1)
+    if count != 1:
+        raise SystemExit("Could not locate TinyH264 h264bsdDecode wrapper")
+    source.write_text(c2)
+
+if "h264bsdDecodeWithConsumed" not in h:
+    needle = "u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height);"
+    if needle not in h:
+        raise SystemExit("Could not locate TinyH264 decoder declaration")
+    h = h.replace(needle, needle + "\\nu32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height, u32 *consumedBytes);", 1)
+    header.write_text(h)
