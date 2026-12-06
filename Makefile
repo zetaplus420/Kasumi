@@ -87,7 +87,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean cia run-info
+.PHONY: all clean cia run-info old2ds-check
 all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -136,6 +136,15 @@ version:
 
 run-info:
 	@echo "Load $(TARGET).3dsx in Azahar configured as a New Nintendo 3DS."
+
+# Deliberately fail closed: the current application still requires MVD,
+# New-3DS-only presentation services and a new3ds SMDH/RSF. Do not produce
+# an installable CIA that could be mistaken for an Old 2DS build.
+old2ds-check:
+	@echo "Old 2DS target is not ready: software H.264 backend, classic renderer,"
+	@echo "Old 2DS model gate, memory profile and CIA RSF/SMDH are not implemented."
+	@echo "No CIA was produced. Use the New 3DS target only on supported hardware."
+	@exit 2
 
 else
 
