@@ -24,12 +24,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build transport and audio dependencies
+        shell: bash
         run: |
           source /etc/profile.d/devkit-env.sh
           bash tools/build-transport.sh
           bash tools/build-aecm.sh
 
       - name: Build Kasumi
+        shell: bash
         run: |
           source /etc/profile.d/devkit-env.sh
           make clean
