@@ -97,6 +97,24 @@ int main(void)
         return 18;
     tinyh264_adapter_destroy(profile_decoder);
 
+    /* Streaming API owns stable input storage and recovers after bad input. */
+    TinyH264Adapter *stream_decoder = tinyh264_adapter_create();
+    if (!stream_decoder) return 19;
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456;
+    if (tinyh264_adapter_submit(stream_decoder, input, sizeof(input),
+                                &picture, &width, &height) != TINYH264_ADAPTER_ERROR)
+        return 20;
+    if (picture != NULL || width != 0 || height != 0) return 21;
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456;
+    if (tinyh264_adapter_submit(stream_decoder, main_profile_sps,
+                                sizeof(main_profile_sps), &picture,
+                                &width, &height) != TINYH264_ADAPTER_ERROR)
+        return 22;
+    if (picture != NULL || width != 0 || height != 0) return 23;
+    tinyh264_adapter_destroy(stream_decoder);
+
     tinyh264_adapter_destroy(NULL);
     puts("TinyH264 adapter argument, no-progress and profile-guard tests passed");
     return 0;
