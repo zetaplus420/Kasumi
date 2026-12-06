@@ -23,6 +23,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Test classic framebuffer conversion
+        shell: bash
+        run: |
+          source /etc/profile.d/devkit-env.sh
+          make old2ds-framebuffer-test
+
       - name: Build transport and audio dependencies
         shell: bash
         run: |
