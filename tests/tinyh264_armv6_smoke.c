@@ -62,8 +62,18 @@ int main(void)
         return 12;
     if (picture != NULL || width != 0 || height != 0) return 13;
 
+    /* An AUD-only Annex-B input cannot produce a picture. The decoder
+     * must return promptly instead of spinning when it reaches the end of
+     * the supplied bytes without making progress. */
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(decoder, input, sizeof(input), &picture,
+                                &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
+        return 14;
+    if (!outputs_cleared(picture, width, height, consumed)) return 15;
+
     tinyh264_adapter_destroy(decoder);
     tinyh264_adapter_destroy(NULL);
-    puts("TinyH264 adapter invalid-argument tests passed");
+    puts("TinyH264 adapter argument and no-progress tests passed");
     return 0;
 }
