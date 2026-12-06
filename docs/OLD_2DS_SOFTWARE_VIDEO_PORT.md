@@ -79,3 +79,14 @@ A closer call-site inspection shows that replacing the decoder alone is not enou
 6. Only after the diagnostic proves GFN accepts a small stream, integrate and benchmark a licensed ARMv6 software decoder and Y2R conversion on physical hardware.
 
 No runtime/backend code has been switched by this investigation. This is intentionally a source-contract inventory, not a compatibility patch.
+
+## Backend-neutral transport seam (2026-12-06)
+
+The first low-risk code step is now committed:
+
+- Added `include/video_backend.h` with the transport's backend-neutral operations: configure, initialize, submit Annex-B data, query active/failed state and decoded-frame count, request resync, set visible crop, retrieve status, and close.
+- Added `source/3ds/video_backend_mvd.c` as the initial adapter. It delegates to the existing MVD implementation and preserves the existing HD mode choices.
+- Migrated `source/webrtc_transport.c` to this interface. The WebRTC transport no longer includes `mvd_video.h` or names MVD-specific modes/services.
+- The Makefile already discovers all C files under `source/3ds`, so the adapter is included by the existing build without a build-list change.
+
+This is deliberately only the transport seam. The renderer and user interface still use MVD-specific queue, GPU-surface, zoom, and performance APIs; those remain the next separation boundary. The adapter is currently MVD-only, so this commit does not add Old 2DS runtime support or change the model gate/package profile. CI is being used to verify that New 3DS behavior still compiles.
