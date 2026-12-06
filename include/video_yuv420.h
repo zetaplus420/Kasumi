@@ -16,3 +16,11 @@ bool video_yuv420_to_rgb565(const uint8_t *y_plane,
                             size_t destination_stride,
                             unsigned width,
                             unsigned height);
+
+/* TinyH264's decoded image is one contiguous allocation: Y plane, then Cb,
+ * then Cr. Coded dimensions are normally macroblock-aligned. */
+bool video_yuv420_contiguous_to_rgb565(const uint8_t *image,
+                                       uint16_t *destination,
+                                       size_t destination_stride,
+                                       unsigned width,
+                                       unsigned height);
