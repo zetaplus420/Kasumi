@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* The 3DS top framebuffer is physically rotated: its reported dimensions are
- * 240x400, and logical pixel (x,y) is stored at x*400 + (399-y).
+ * 240x400, and logical pixel (x,y) is stored at x*240 + (239-y).
  * Scale a linear RGB565 source to the logical 400x240 screen while rotating
  * it into the hardware layout. The source remains owned by the backend. */
 bool video_backend_copy_rgb565_to_top(void *framebuffer, unsigned framebuffer_width,
@@ -23,7 +23,7 @@ bool video_backend_copy_rgb565_to_top(void *framebuffer, unsigned framebuffer_wi
         const uint16_t *source_row = pixels + (size_t)source_y * source_stride;
         for (unsigned x = 0; x < 400; ++x) {
             const unsigned source_x = (uint64_t)x * source_width / 400u;
-            destination[(size_t)x * 400u + (399u - y)] = source_row[source_x];
+            destination[(size_t)x * 240u + (239u - y)] = source_row[source_x];
         }
     }
     return true;
