@@ -21,4 +21,3 @@ for source in "$WORK"/native/*.c; do
 done
 
 echo "TinyH264 native C sources compile for ARMv6K."
-"$(${CC} --version | head -n 1)"
