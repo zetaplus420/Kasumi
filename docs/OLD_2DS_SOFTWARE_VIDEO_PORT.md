@@ -118,10 +118,10 @@ The Makefile now exposes `make old2ds-check`. It intentionally exits non-zero an
 - The current WebRTC SDP advertises H.264 Constrained Baseline (`profile-level-id=42e01f`, packetization-mode 1). This narrows decoder requirements, but the stream's actual SPS/profile/level and coding tools still need validation before choosing a software decoder.
 
 ### Safe diagnostic sequence (not yet implemented as a CIA)
-1. Add a dedicated diagnostic app identity and Old 2DS RSF/SMDH, without replacing the stable app.
-2. Keep the existing New 3DS backend selected by default; reject Old 2DS at startup until the software backend is present.
-3. Add a no-game-launch diagnostic screen that records model, free linear memory, service initialization and negotiated stream dimensions.
-4. Only after decoder integration, add H.264 SPS/level/profile and decoded-frame timing diagnostics.
+1. Implement and benchmark a licensed ARMv6 software decoder and its frame ownership/lifecycle.
+2. Add an Old 2DS backend that uses the RGB565 classic-framebuffer converter and explicitly declines wide GPU surfaces.
+3. Add a dedicated diagnostic app identity and Old 2DS RSF/SMDH, without replacing the stable app.
+4. Add a no-game-launch diagnostic screen that records model, free linear memory, service initialization and negotiated stream dimensions.
 5. Produce a QR-installable CIA only after CI builds the Old 2DS target and the user verifies launch on hardware.
 
 Current CI result for the renderer-interface commit `b4e8a670e3badda24aa93aa3a53139e6c02d6da9`: build job completed successfully. That validates the refactor at that commit, not the current follow-up commit or Old 2DS compatibility.
@@ -148,3 +148,15 @@ Decoder candidate review:
 
 ### Current CI evidence
 GitHub Actions run `47592583587` completed successfully for the transport/backend-neutral changes and uploaded a `kasumi-new3ds-ci-build` artifact. The newer classic-framebuffer hook is being checked separately. Neither run constitutes an Old 2DS build or compatibility test.
+
+
+## RGB565 framebuffer conversion utility (2026-12-06)
+
+The classic framebuffer contract is now explicit and a reusable conversion helper is committed:
+
+- `video_backend_copy_rgb565_to_top()` accepts a linear RGB565 source, source dimensions and pixel stride.
+- It validates the 3DS top-screen physical framebuffer dimensions (240×400), scales the source to the logical 400×240 display with nearest-neighbour sampling, and writes the rotated framebuffer layout used by libctru.
+- The source buffer remains owned by the backend; the helper only reads it. The caller still flushes the destination framebuffer cache after presentation.
+- The Makefile automatically includes `source/3ds/*.c`, so the helper is part of the existing New 3DS CI build. The MVD adapter does not call it; its existing hardware decode path remains unchanged.
+
+This is a reusable presentation primitive, not a software decoder. It has not yet been exercised on a physical Old 2DS, and no Old 2DS backend or CIA exists.
