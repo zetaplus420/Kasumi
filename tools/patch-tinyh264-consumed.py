@@ -76,6 +76,25 @@ u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len,
         raise SystemExit("Could not locate TinyH264 h264bsdDecode wrapper")
     source.write_text(c2)
 
+# TinyH264's SPS parser is written for Baseline/Constrained Baseline syntax.
+# Reject other profile_idc values explicitly instead of continuing with a
+# parser that would interpret their profile-specific fields incorrectly.
+sps_source = native / "h264bsd_seq_param_set.c"
+sps = sps_source.read_text()
+unsupported_profile = '''    if (tmp != 66)
+    {
+        DEBUG(("NOT BASELINE PROFILE %d\\n", tmp));
+    }'''
+profile_guard = '''    if (tmp != 66)
+    {
+        EPRINT("Unsupported H.264 profile");
+        return(HANTRO_NOK);
+    }'''
+if profile_guard not in sps:
+    if unsupported_profile not in sps:
+        raise SystemExit("Could not locate TinyH264 SPS profile check")
+    sps_source.write_text(sps.replace(unsupported_profile, profile_guard, 1))
+
 if "h264bsdDecodeWithConsumed" not in h:
     needle = "u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height);"
     if needle not in h:
