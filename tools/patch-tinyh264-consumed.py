@@ -37,6 +37,13 @@ if "h264bsdDecodeWithConsumed" not in c:
         len -= readBytes;
         byteStrm += readBytes;
         retCode = h264bsdDecodeInternal(pStorage, byteStrm, len, &readBytes);
+        /* A non-picture result must consume input before we try again.
+         * Otherwise a malformed/incomplete stream can spin forever on the
+         * media thread. PIC_RDY may legitimately report zero: the boundary
+         * NAL is replayed by TinyH264 on the next call with the same pointer. */
+        if (readBytes > len ||
+            ((retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY) && !readBytes))
+            return H264BSD_ERROR;
         totalBytes += readBytes;
     } while (retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY);
 
