@@ -14,7 +14,7 @@ int main(void)
     TinyH264Adapter *decoder = tinyh264_adapter_create();
     if (!decoder) return 1;
 
-    const uint8_t input[] = {0, 0, 1, 0x09, 0xf0};
+    uint8_t input[] = {0, 0, 1, 0x09, 0xf0};
     const uint8_t *picture = (const uint8_t *)(uintptr_t)1;
     unsigned width = 123, height = 456;
     size_t consumed = 789;
@@ -27,7 +27,7 @@ int main(void)
 
     picture = (const uint8_t *)(uintptr_t)1;
     width = 123; height = 456; consumed = 789;
-    if (tinyh264_adapter_decode(decoder, (uint8_t *)input, 0, &picture,
+    if (tinyh264_adapter_decode(decoder, input, 0, &picture,
                                 &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
         return 4;
     if (!outputs_cleared(picture, width, height, consumed)) return 5;
