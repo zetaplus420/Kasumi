@@ -32,8 +32,10 @@ if "h264bsdDecodeWithConsumed" not in c:
     *consumedBytes = 0;
 
     do {
-        if (readBytes > len || readBytes > 0xffffffffu - totalBytes)
+        if (readBytes > len || readBytes > 0xffffffffu - totalBytes) {
+            *consumedBytes = totalBytes;
             return H264BSD_ERROR;
+        }
         len -= readBytes;
         byteStrm += readBytes;
         retCode = h264bsdDecodeInternal(pStorage, byteStrm, len, &readBytes);
