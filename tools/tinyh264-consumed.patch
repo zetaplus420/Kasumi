@@ -1,0 +1,78 @@
+diff --git a/native/h264bsd_decoder.h b/native/h264bsd_decoder.h
+index 0000000..0000000 100644
+--- a/native/h264bsd_decoder.h
++++ b/native/h264bsd_decoder.h
+@@ -65,6 +65,8 @@ u32 h264bsdInit(storage_t *pStorage, u32 noOutputReordering);
+ u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height);
++u32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len,
++    u8 **picture, u32 *width, u32 *height, u32 *consumedBytes);
+ void h264bsdShutdown(storage_t *pStorage);
+ 
+ storage_t* h264bsdAlloc();
+diff --git a/native/h264bsd_decoder.c b/native/h264bsd_decoder.c
+index 0000000..0000000 100644
+--- a/native/h264bsd_decoder.c
++++ b/native/h264bsd_decoder.c
+@@ -1,3 +1,4 @@
++/* The consumed-byte wrapper is maintained by Kasumi; see tools/tinyh264-consumed.patch. */
+@@
+-u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len, u8 **picture, u32 *width, u32 *height) {
+-  u32 bytesRead = 0;
+-  u32 retCode = 3;
+-  u32 readBytes = 0;
+-
+-    do {
+-      len -= readBytes;
+-      byteStrm += readBytes;
+-      retCode = h264bsdDecodeInternal(pStorage, byteStrm, len, &readBytes);
+-    } while (retCode == 0 || retCode == 2);
+-
+-    if (retCode == H264BSD_PIC_RDY) {
+-      *width = (pStorage->activeSps->picWidthInMbs)*16;
+-      *height = (pStorage->activeSps->picHeightInMbs)*16;
+-      *picture = h264bsdDpbOutputPicture(pStorage->dpb)->data;
+-    }
+-
+-    return retCode;
+-}
++u32 h264bsdDecodeWithConsumed(storage_t *pStorage, u8 *byteStrm, u32 len,
++    u8 **picture, u32 *width, u32 *height, u32 *consumedBytes)
++{
++    u32 retCode = H264BSD_ERROR;
++    u32 readBytes = 0;
++    u32 totalBytes = 0;
++
++    if (!pStorage || !byteStrm || !picture || !width || !height || !consumedBytes)
++        return H264BSD_ERROR;
++
++    *picture = NULL;
++    *width = 0;
++    *height = 0;
++    *consumedBytes = 0;
++
++    do {
++        if (readBytes > len || readBytes > 0xffffffffu - totalBytes)
++            return H264BSD_ERROR;
++        len -= readBytes;
++        byteStrm += readBytes;
++        retCode = h264bsdDecodeInternal(pStorage, byteStrm, len, &readBytes);
++        totalBytes += readBytes;
++    } while (retCode == H264BSD_RDY || retCode == H264BSD_HDRS_RDY);
++
++    *consumedBytes = totalBytes;
++    if (retCode == H264BSD_PIC_RDY) {
++        *width = (pStorage->activeSps->picWidthInMbs) * 16;
++        *height = (pStorage->activeSps->picHeightInMbs) * 16;
++        *picture = h264bsdDpbOutputPicture(pStorage->dpb)->data;
++    }
++
++    return retCode;
++}
++
++u32 h264bsdDecode(storage_t *pStorage, u8 *byteStrm, u32 len,
++    u8 **picture, u32 *width, u32 *height)
++{
++    u32 consumedBytes = 0;
++    return h264bsdDecodeWithConsumed(pStorage, byteStrm, len, picture,
++        width, height, &consumedBytes);
++}
