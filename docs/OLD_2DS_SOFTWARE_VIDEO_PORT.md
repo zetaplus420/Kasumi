@@ -223,3 +223,8 @@ A follow-up source inspection of TinyH264's DPB confirms that the public decoder
 ## Contiguous output wrapper CI result
 
 The host YUV420 tests now also cover the exact contiguous Y/Cb/Cr image layout returned by TinyH264. GitHub Actions run 47594592503 passed the framebuffer conversion tests, YUV420 conversion tests (including the contiguous wrapper), DPB memory estimate tests, TinyH264 ARMv6K compile/link smoke test, transport/audio dependency build, and the existing Kasumi build. The CI artifact upload was still running when this note was written. This remains a New 3DS build and does not mean TinyH264 is integrated or that Old 2DS playback works.
+
+
+## Isolated TinyH264 adapter
+
+Added `old2ds/tinyh264_adapter.c` as a deliberately separate adapter around TinyH264's native API. It owns decoder allocation/init/shutdown, rejects null/empty/oversized inputs, clears output fields on entry, distinguishes a ready picture from a no-picture-yet result, and documents that the returned YUV buffer is decoder-owned and valid only until the next decode/destroy. It reports coded dimensions; visible crop handling remains a caller responsibility. The ARMv6K smoke test now compiles and links this adapter against every TinyH264 native object and checks initialization, invalid-input handling, output clearing, and safe null destruction. It does not yet test a real H.264 stream or connect the adapter to WebRTC/rendering; input access-unit timing/retention must be validated before that integration.
