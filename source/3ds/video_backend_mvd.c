@@ -34,6 +34,8 @@ const void *video_backend_take_gpu_frame(void) { return mvd_video_take_gpu_frame
 void video_backend_release_gpu_frame(void) { mvd_video_release_gpu_frame(); }
 void video_backend_wide_size(unsigned *width, unsigned *height) { mvd_video_wide_size(width, height); }
 void video_backend_view_crop(float *x, float *y, float *w, float *h) { mvd_video_view_crop(x, y, w, h); }
+void video_backend_present_classic(void *framebuffer, unsigned width, unsigned height)
+{ (void)framebuffer; (void)width; (void)height; }
 
 /* Main UI and session diagnostics stay behind the backend boundary. */
 unsigned video_backend_frames_lost(void) { return mvd_video_frames_lost(); }
