@@ -33,3 +33,18 @@ const void *video_backend_take_gpu_frame(void);
 void video_backend_release_gpu_frame(void);
 void video_backend_wide_size(unsigned *width, unsigned *height);
 void video_backend_view_crop(float *x, float *y, float *w, float *h);
+
+/* Session, zoom and decoder diagnostics (also used by the main UI). */
+unsigned video_backend_frames_lost(void);
+unsigned video_backend_pending_units(void);
+unsigned video_backend_drop_backlog(void);
+bool video_backend_toggle_zoom(void);
+bool video_backend_set_zoom(unsigned level, unsigned x_percent, unsigned y_percent);
+bool video_backend_pan_to_touch(unsigned touch_x, unsigned touch_y);
+bool video_backend_pan_to(unsigned x_permille, unsigned y_permille);
+bool video_backend_zoomed(void);
+unsigned video_backend_zoom_level(void);
+void video_backend_zoom_position(unsigned *x, unsigned *y);
+void video_backend_decode_totals(unsigned long long *sum_us, unsigned *count, unsigned *max_us, bool reset_max);
+unsigned video_backend_errors(void);
+bool video_backend_picture_dark(void);
