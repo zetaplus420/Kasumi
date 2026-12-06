@@ -38,3 +38,16 @@ TinyH264AdapterResult tinyh264_adapter_decode(
 
 /* Release decoder memory. Safe to call with NULL. */
 void tinyh264_adapter_destroy(TinyH264Adapter *adapter);
+
+/* Streaming API with an internal 512 KiB fixed-address input buffer.
+ * Appends each new Annex-B chunk, decodes once, and retains any unconsumed
+ * suffix at the same address for TinyH264 access-unit replay. On overflow or
+ * decode error the decoder is recreated and buffered input is discarded;
+ * the caller must request a fresh keyframe before resuming. */
+TinyH264AdapterResult tinyh264_adapter_submit(
+    TinyH264Adapter *adapter,
+    const uint8_t *annex_b,
+    size_t size,
+    const uint8_t **yuv420,
+    unsigned *coded_width,
+    unsigned *coded_height);
