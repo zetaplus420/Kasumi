@@ -1,24 +1,69 @@
 #include "tinyh264_adapter.h"
 
 #include <stdint.h>
+#include <stdio.h>
+
+static int outputs_cleared(const uint8_t *picture, unsigned width,
+                           unsigned height, size_t consumed)
+{
+    return picture == NULL && width == 0 && height == 0 && consumed == 0;
+}
 
 int main(void)
 {
     TinyH264Adapter *decoder = tinyh264_adapter_create();
     if (!decoder) return 1;
 
+    const uint8_t input[] = {0, 0, 1, 0x09, 0xf0};
     const uint8_t *picture = (const uint8_t *)(uintptr_t)1;
     unsigned width = 123, height = 456;
     size_t consumed = 789;
 
-    /* Invalid input must be rejected without exposing stale output values. */
-    if (tinyh264_adapter_decode(decoder, NULL, 0, &picture, &width, &height, &consumed)
-        != TINYH264_ADAPTER_ERROR)
+    /* Every rejected call must clear every output it was given. */
+    if (tinyh264_adapter_decode(decoder, NULL, sizeof(input), &picture,
+                                &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
         return 2;
-    if (picture != NULL || width != 0 || height != 0 || consumed != 0)
-        return 3;
+    if (!outputs_cleared(picture, width, height, consumed)) return 3;
+
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(decoder, (uint8_t *)input, 0, &picture,
+                                &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
+        return 4;
+    if (!outputs_cleared(picture, width, height, consumed)) return 5;
+
+    /* A missing output pointer is rejected without leaving stale values in
+     * the other output arguments. */
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(decoder, (uint8_t *)input, sizeof(input), NULL,
+                                &width, &height, &consumed) != TINYH264_ADAPTER_ERROR)
+        return 6;
+    if (width != 0 || height != 0 || consumed != 0) return 7;
+
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(decoder, (uint8_t *)input, sizeof(input), &picture,
+                                NULL, &height, &consumed) != TINYH264_ADAPTER_ERROR)
+        return 8;
+    if (picture != NULL || height != 0 || consumed != 0) return 9;
+
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(decoder, (uint8_t *)input, sizeof(input), &picture,
+                                &width, NULL, &consumed) != TINYH264_ADAPTER_ERROR)
+        return 10;
+    if (picture != NULL || width != 0 || consumed != 0) return 11;
+
+    picture = (const uint8_t *)(uintptr_t)1;
+    width = 123; height = 456; consumed = 789;
+    if (tinyh264_adapter_decode(decoder, (uint8_t *)input, sizeof(input), &picture,
+                                &width, &height, NULL) != TINYH264_ADAPTER_ERROR)
+        return 12;
+    if (picture != NULL || width != 0 || height != 0) return 13;
 
     tinyh264_adapter_destroy(decoder);
     tinyh264_adapter_destroy(NULL);
+    puts("TinyH264 adapter invalid-argument tests passed");
     return 0;
 }
