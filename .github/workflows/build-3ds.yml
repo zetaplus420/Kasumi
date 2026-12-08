@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           source /etc/profile.d/devkit-env.sh
-          bash tools/check-tinyh264-armv6.sh
+          make old2ds-tinyh264-armv6-test
 
       - name: Build transport and audio dependencies
         shell: bash
