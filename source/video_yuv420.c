@@ -50,22 +50,27 @@ bool video_yuv420_to_rgb565(const uint8_t *y_plane,
     return true;
 }
 
-bool video_yuv420_contiguous_to_rgb565(const uint8_t *image,
-                                       uint16_t *destination,
-                                       size_t destination_stride,
-                                       unsigned width,
-                                       unsigned height)
+bool video_yuv420_contiguous_strided_to_rgb565(const uint8_t *image,
+                                               unsigned coded_width,
+                                               unsigned coded_height,
+                                               uint16_t *destination,
+                                               size_t destination_stride,
+                                               unsigned width,
+                                               unsigned height)
 {
-    if (!image || !width || !height) return false;
-
-    const size_t chroma_width = ((size_t)width + 1u) / 2u;
-    const size_t chroma_height = ((size_t)height + 1u) / 2u;
-    if ((size_t)height > SIZE_MAX / (size_t)width ||
-        chroma_height > SIZE_MAX / chroma_width)
+    if (!image || !destination || !coded_width || !coded_height ||
+        !width || !height || width > coded_width || height > coded_height ||
+        (coded_width & 1u) || (coded_height & 1u))
         return false;
 
-    const size_t y_bytes = (size_t)width * height;
-    const size_t chroma_bytes = chroma_width * chroma_height;
+    const size_t y_stride = coded_width;
+    const size_t chroma_stride = coded_width / 2u;
+    if ((size_t)coded_height > SIZE_MAX / y_stride ||
+        (size_t)(coded_height / 2u) > SIZE_MAX / chroma_stride)
+        return false;
+
+    const size_t y_bytes = y_stride * coded_height;
+    const size_t chroma_bytes = chroma_stride * (coded_height / 2u);
     if (y_bytes > SIZE_MAX - chroma_bytes ||
         y_bytes + chroma_bytes > SIZE_MAX - chroma_bytes)
         return false;
@@ -73,6 +78,16 @@ bool video_yuv420_contiguous_to_rgb565(const uint8_t *image,
     const uint8_t *cb_plane = image + y_bytes;
     const uint8_t *cr_plane = cb_plane + chroma_bytes;
     return video_yuv420_to_rgb565(image, cb_plane, cr_plane,
-                                  width, chroma_width, destination,
+                                  y_stride, chroma_stride, destination,
                                   destination_stride, width, height);
+}
+
+bool video_yuv420_contiguous_to_rgb565(const uint8_t *image,
+                                       uint16_t *destination,
+                                       size_t destination_stride,
+                                       unsigned width,
+                                       unsigned height)
+{
+    return video_yuv420_contiguous_strided_to_rgb565(
+        image, width, height, destination, destination_stride, width, height);
 }
