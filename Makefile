@@ -87,7 +87,7 @@ export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 export _3DSXDEPS := $(OUTPUT).smdh
 export _3DSXFLAGS := --smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test old2ds-yuv420-test
+.PHONY: all clean cia run-info old2ds-check old2ds-framebuffer-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test old2ds-yuv420-test old2ds-tinyh264-armv6-test
 all: $(BUILD) $(CACERT_OBJECT) $(GFX_OBJECTS) $(AUDIO_OBJECTS) $(SHORTCUT_OBJECT) $(SHADER_OBJECTS)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -168,10 +168,15 @@ old2ds-tinyh264-input-test: | $(BUILD)
 		-o $(BUILD)/tinyh264_input_buffer_test
 	@$(BUILD)/tinyh264_input_buffer_test
 
-# Run every host-side Old 2DS prerequisite test, then deliberately fail
-# closed until the software backend is connected and the target/package are
-# independently validated. This target never produces an installable CIA.
-old2ds-check: old2ds-framebuffer-test old2ds-yuv420-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test
+# Compile and link the actual TinyH264 adapter against the pinned decoder
+# sources for ARMv6K. This is a portability check, not an application backend.
+old2ds-tinyh264-armv6-test:
+	@bash tools/check-tinyh264-armv6.sh
+
+# Run every host-side Old 2DS prerequisite test and the ARMv6K decoder link
+# check, then deliberately fail closed until the software backend is connected
+# and the target/package are independently validated. Never produces a CIA.
+old2ds-check: old2ds-framebuffer-test old2ds-yuv420-test old2ds-tinyh264-memory-test old2ds-tinyh264-input-test old2ds-tinyh264-armv6-test
 	@echo "Host-side framebuffer, YUV420 and TinyH264 support tests passed."
 	@echo "Old 2DS target is not ready: software H.264 backend is not connected,"
 	@echo "the model gate, memory profile and CIA RSF/SMDH are not implemented."
